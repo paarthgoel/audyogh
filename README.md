@@ -13,7 +13,7 @@ Run both locally with `vercel dev` from the repo root.
 
 Frontend (`frontend/.env.local` or Vercel project settings):
 ```
-NEXT_PUBLIC_BASE_URL=https://indlay-backend.creitlab.com
+NEXT_PUBLIC_BASE_URL=   # leave unset on Vercel: browser calls same-origin /api
 NEXT_PUBLIC_GOOGLE_MAP_API_KEY=
 NEXT_PUBLIC_HOTJAR_ID=
 NEXT_PUBLIC_HOTJAR_JSV=
