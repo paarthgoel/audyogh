@@ -42,4 +42,19 @@ const uploadImageToS3 = (file) => {
     });
 };
 
-module.exports = { upload, uploadImageToS3 };
+// On Vercel, use Vercel Blob storage when it is connected to the project
+// (BLOB_READ_WRITE_TOKEN is set automatically); otherwise fall back to S3.
+const uploadImage = async (file) => {
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+        const { put } = require('@vercel/blob');
+        const blob = await put(file.originalname, file.buffer, {
+            access: 'public',
+            contentType: file.mimetype,
+            addRandomSuffix: true,
+        });
+        return blob.url;
+    }
+    return uploadImageToS3(file);
+};
+
+module.exports = { upload, uploadImageToS3: uploadImage };

@@ -32,6 +32,14 @@ exports.registerUser = async (req, res) => {
     return res.status(400).json({ message: "Invalid role" });
   }
 
+  // Admin sign-ups are refused once an admin exists. On a fresh database the
+  // first account to sign up becomes the admin, so the site can be set up.
+  const adminExists = await User.exists({ role: "admin" });
+  if (role === "admin" && adminExists) {
+    return res.status(403).json({ message: "Admin sign-up is closed" });
+  }
+  const finalRole = adminExists ? role : "admin";
+
   try {
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = new User({
@@ -40,7 +48,7 @@ exports.registerUser = async (req, res) => {
       phoneNumber,
       email,
       password: hashedPassword,
-      role,
+      role: finalRole,
     });
     await user.save();
 
