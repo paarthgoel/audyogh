@@ -219,3 +219,5 @@ app.post("/api/upload/s3", verifyToken, upload.array("files", 10), async (req, r
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
 });
+
+module.exports = app;

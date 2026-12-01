@@ -1,5 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Empty base URL = same-origin: the browser calls /api/* on this domain,
+  // which vercel.json routes to the backend service. Set NEXT_PUBLIC_BASE_URL
+  // only to point at an external API host.
+  env: {
+    NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL ?? "",
+  },
   images: {
     remotePatterns: [
       {

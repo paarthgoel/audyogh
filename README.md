@@ -2,8 +2,12 @@
 
 Industrial real estate marketplace — audyogh.com
 
-- `frontend/` — Next.js 14 site (deploy on Vercel, root directory `frontend`)
-- `backend/` — Express + MongoDB API (S3 uploads, JWT auth)
+Deployed as one Vercel project with two services (see `vercel.json`):
+
+- `frontend/` — Next.js 14 site, public at `/*`
+- `backend/` — Express + MongoDB API, public at `/api/*` (S3 uploads, JWT auth)
+
+Run both locally with `vercel dev` from the repo root.
 
 ## Environment
 
