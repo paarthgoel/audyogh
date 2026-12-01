@@ -1,0 +1,15 @@
+import React, { Suspense } from 'react'
+import dynamic from 'next/dynamic';
+const ListingPage = dynamic(() => import('../../listing/page'));
+const Loader = dynamic(() => import('@/components/atoms/Loader'));
+
+
+const ItParksPage = () => {
+    return (
+        <Suspense fallback={<Loader />}>
+            <ListingPage ></ListingPage>
+        </Suspense>
+    )
+}
+
+export default ItParksPage
