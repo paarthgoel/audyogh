@@ -34,6 +34,7 @@ export interface Listing {
   status: ListingStatus;
   ownerId: string;
   postedBy: PostedBy;
+  /** One of CLUSTERS, or "" when the property is outside the launch clusters. */
   clusterSlug: string;
   city: string;
   district: string;
@@ -59,12 +60,36 @@ export interface Listing {
     pollutionAllowed?: Pollution[];
     possession?: "ready" | "under_construction" | "3_months";
   };
-  distancesKm: { highway?: number; airport?: number; rail?: number; port?: number; icd?: number; city?: number };
+  distancesKm: Partial<Record<DistanceKey, number>>;
   highlights: string[];
   verification: Verification;
   createdAt: string;
   refreshedAt: string;
   rejectionReason?: string;
+
+  // Richer fields, filled for projects migrated from Indlay and available to listers later.
+  /** Long description as plain text with blank-line paragraphs and "• " bullets. Never rendered as HTML. */
+  description?: string;
+  /** Public Vercel Blob URLs, first is the cover. */
+  photos?: string[];
+  developer?: string;
+  category?: string;
+  rera?: string;
+  plotSizes?: string[];
+  /** Names behind distancesKm, e.g. { highway: "NH-48", airport: "Pune Airport" }. */
+  distanceLabels?: Partial<Record<DistanceKey, string>>;
+  faqs?: { q: string; a: string }[];
+  /** Coordinates are a city- or state-level estimate, not the site. */
+  approxLocation?: boolean;
+  source?: ImportSource;
+}
+
+export type DistanceKey = "highway" | "airport" | "rail" | "port" | "icd" | "city";
+
+export interface ImportSource {
+  system: "indlay";
+  id: number;
+  url: string;
 }
 
 export interface Park {
@@ -84,6 +109,9 @@ export interface Park {
   amenities: string[];
   incentives: string[];
   description: string;
+  photos?: string[];
+  approxLocation?: boolean;
+  source?: ImportSource;
 }
 
 export interface User {

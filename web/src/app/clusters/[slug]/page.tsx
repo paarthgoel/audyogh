@@ -6,6 +6,7 @@ import { ASSET_TYPES, CLUSTERS, clusterBySlug } from "@/lib/constants";
 import { inr, normalisedRates, priceLabel } from "@/lib/format";
 import { getProof, getPublishedListings, proofLines } from "@/lib/store";
 import { ListingCard } from "@/components/listing-card";
+import { filterListings } from "@/lib/search";
 import { ListingMap } from "@/components/listing-map";
 import { RequirementForm } from "@/components/requirement-form";
 
@@ -39,8 +40,10 @@ async function Cluster({ params }: { params: PageProps<"/clusters/[slug]">["para
   const proof = await getProof(listings.map((l) => l.id));
 
   // Live rate snapshot from listed asking prices — the seed of the quarterly Audyogh Rate Index (PRD P2).
-  const leaseRates = listings.filter((l) => l.dealType === "lease").map((l) => normalisedRates(l).perSqftMonth!).filter(Boolean);
-  const landRates = listings.filter((l) => l.dealType === "sale" && l.assetType === "land").map((l) => normalisedRates(l).perAcre!).filter(Boolean);
+  // Listings without a published price (most migrated projects) are left out of the snapshot.
+  const rates = listings.map((l) => ({ l, r: normalisedRates(l) }));
+  const leaseRates = rates.flatMap(({ r }) => (r?.kind === "lease" ? [r.perSqftMonth] : []));
+  const landRates = rates.flatMap(({ l, r }) => (r?.kind === "sale" && l.assetType === "land" && r.perAcre ? [r.perAcre] : []));
   const median = (xs: number[]) => {
     const s = [...xs].sort((a, b) => a - b);
     return s.length ? s[Math.floor(s.length / 2)] : undefined;
@@ -81,8 +84,13 @@ async function Cluster({ params }: { params: PageProps<"/clusters/[slug]">["para
       {listings.length > 0 && (
         <>
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {listings.map((l) => <ListingCard key={l.id} listing={l} proof={proofLines(proof[l.id])} />)}
+            {filterListings(listings, {}).slice(0, 12).map((l) => <ListingCard key={l.id} listing={l} proof={proofLines(proof[l.id])} />)}
           </div>
+          {listings.length > 12 && (
+            <p className="mt-6 text-center">
+              <Link href={`/search?cluster=${c.slug}`} className="btn-ghost">See all {listings.length} properties in {c.name}</Link>
+            </p>
+          )}
           <ListingMap className="mt-10 h-96" pins={listings.map((l) => ({ id: l.id, slug: l.slug, title: l.title, price: priceLabel(l), lat: l.lat, lng: l.lng }))} />
         </>
       )}

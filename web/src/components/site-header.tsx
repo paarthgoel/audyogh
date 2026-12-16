@@ -53,7 +53,7 @@ async function DemoBanner() {
   if (!isDemo()) return null;
   return (
     <div className="bg-ink px-4 py-1.5 text-center text-xs text-white/85">
-      Prototype with <strong className="text-white">demo data</strong> — every listing, company and number is fictional.
+      Prototype. Listings, brokers and companies marked <strong className="text-white">(demo)</strong> are fictional; projects carried over from Indlay are real.
     </div>
   );
 }

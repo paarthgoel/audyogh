@@ -1,6 +1,6 @@
 # Audyogh
 
-**Audyogh is a marketplace for industrial real estate in India: land, factory sheds, warehouses, industrial park plots and built-to-suit space.** Every listing shows a real price, sanctioned power, land-use (CLU) status and which details we have verified. Brokers are part of the platform. Each broker gets a shareable storefront, leads from that link are credited to them, and listings show social proof based on real interest counts.
+**Audyogh is a marketplace for industrial real estate in India: land, factory sheds, warehouses, industrial park plots and built-to-suit space.** It is the new brand for Indlay. Listings show sanctioned power, land-use (CLU) status and which details we have verified, and new listings must carry a price. Brokers are part of the platform. Each broker gets a shareable storefront, leads from that link are credited to them, and listings show social proof based on real interest counts.
 
 - Product: [docs/PRD.md](docs/PRD.md)
 - Market research: [docs/RESEARCH.md](docs/RESEARCH.md)
@@ -13,7 +13,7 @@
 | `web/` | **v2**: Next.js 16 app (App Router, Cache Components, TypeScript, Tailwind v4). Pages, server actions and the data layer are all in this one app. | Prototype on branch `rebuild/v2` |
 | `frontend/` | v1 Next.js 14 site | Legacy. Retire once v2 launches. |
 | `backend/` | v1 Express + MongoDB API | Legacy. Has critical security problems; see the audit. |
-| `vercel.json` | Deploys v1 as two Vercel services | Unchanged. Point it at `web/` when v2 launches. |
+| `vercel.json` | On `main`: deploys v1 as two Vercel services. On `rebuild/v2`: deploys `web/` only, for previews. | |
 
 ## Run the v2 prototype
 
@@ -23,7 +23,12 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-With no database configured, the app runs on **demo data**: fictional parks, listings, brokers and leads, stored in `web/.data/store.json`. A banner on every page says the data is fictional. Delete that file to reset to the seed data.
+The app starts with two kinds of data:
+
+- **Real projects migrated from Indlay** (India only): about 950 industrial parks and 1,100 listings with the developer's description, FAQs, connectivity and our own photos, from `web/data/indlay-import.json`. They start **Unverified**, with no interest or view counts, and their prices show as "on request" (Indlay's prices were placeholders).
+- **Demo data** (fictional parks, listings, brokers and leads) so the broker, admin and social-proof flows can be tried. It's on unless `AUDYOGH_DEMO=off`, and a banner says so.
+
+With no database configured, everything is kept in `web/.data/store.json`. Delete that file to start fresh.
 
 Demo logins (password `audyogh-demo`):
 
@@ -57,16 +62,34 @@ Demo logins (password `audyogh-demo`):
 AUTH_SECRET=                 # required in production: long random string used to sign session cookies
 NEXT_PUBLIC_SITE_URL=        # e.g. https://audyogh.com (for canonical URLs and preview images)
 NEXT_PUBLIC_SUPPORT_WHATSAPP=
-MONGODB_URI=                 # when set, demo mode is off (Mongo store still to be written; see the PRD delivery plan)
+MONGODB_URI=                 # use MongoDB instead of the local JSON store; imported projects are inserted on first start
+MONGODB_DB=                  # optional, default "audyogh"
+AUDYOGH_DEMO=                # "off" hides the fictional demo data, banner and demo logins
 ```
 
 `npm start` refuses to run in production without `AUTH_SECRET`. For a local production run only, `AUDYOGH_ALLOW_DEV_SECRET=1` overrides that.
+
+## Migrating Indlay data
+
+Scripts in `web/scripts/indlay/`, run from `web/`:
+
+```bash
+node scripts/indlay/fetch.mjs        # export every project page from indlay.com → .data/indlay-raw.json (about 10 min)
+node scripts/indlay/images.mjs       # copy each India project's own photos to Vercel Blob → data/indlay-images.json
+node scripts/indlay/transform.mjs    # India only → data/indlay-import.json (parks + listings)
+```
+
+- `images.mjs` needs `BLOB_READ_WRITE_TOKEN`; run `vercel env pull` at the repo root first. Photos are resized to WebP, at most 1,600 px wide. Re-runs skip projects already copied.
+- Only the project's own photos are used. Projects without one show the typed placeholder, never a stock photo.
+- Vendor names and emails from the old admin are not imported. Missing coordinates fall back to the city average and the page says the location isn't pinned yet.
+- With MongoDB, records are inserted once with `$setOnInsert`, so later edits in Audyogh are never overwritten.
 
 ## Before v2 can launch
 
 These are tracked in [docs/PRD.md](docs/PRD.md) §11:
 
 1. **Rotate the leaked v1 secrets now.** The Google Maps key and the JWT `SECRET_KEY` are in the code, and the live v1 API exposes password hashes. Details are in [docs/AUDIT.md](docs/AUDIT.md).
-2. **Replace the demo store** in `web/src/lib/store.ts` with a MongoDB implementation that keeps the same function signatures. Write a migration for v1's `Property` and `ResellProperty` records.
-3. **Photo and document uploads** (Vercel Blob), phone OTP, WhatsApp Business notifications, and rate limiting backed by Redis.
-4. **Switch `vercel.json` to deploy `web/`.**
+2. **Connect the production MongoDB** (Atlas through the Vercel Marketplace) and set `MONGODB_URI`. The MongoDB backend is written and tested.
+3. **Lister photo and document uploads** (Vercel Blob is set up), phone OTP, WhatsApp Business notifications, and rate limiting backed by Redis.
+4. **Redirect old Indlay URLs**: `indlay.com/<slug>` → `/listings/<slug>` (slugs were kept).
+5. **Merge `rebuild/v2`**, which switches `vercel.json` to deploy `web/`.

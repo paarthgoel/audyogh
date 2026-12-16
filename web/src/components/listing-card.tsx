@@ -3,7 +3,7 @@ import { MapPin, Zap } from "lucide-react";
 import { ASSET_TYPES, DEAL_TYPES, POSTED_BY } from "@/lib/constants";
 import { altArea, formatArea, priceLabel } from "@/lib/format";
 import type { Listing } from "@/lib/types";
-import { AssetVisual } from "./asset-visual";
+import { PropertyCover } from "./property-photos";
 import { ProofLine, VerificationBadge } from "./badges";
 import { CompareToggle } from "./compare";
 
@@ -13,7 +13,7 @@ export function ListingCard({ listing: l, proof = [], refHandle }: { listing: Li
   return (
     <article className="card group relative flex flex-col overflow-hidden transition-shadow hover:shadow-lg">
       <div className="relative">
-        <AssetVisual type={l.assetType} className="aspect-[16/9]" label={`${ASSET_TYPES[l.assetType].label} — ${l.title}`} />
+        <PropertyCover photos={l.photos} type={l.assetType} title={l.title} className="aspect-[16/9]" />
         <div className="absolute left-3 top-3 flex gap-1.5">
           <span className="chip bg-paper/95 text-ink">{DEAL_TYPES[l.dealType]}</span>
           <span className="chip bg-paper/95 text-ink">{ASSET_TYPES[l.assetType].label}</span>
@@ -34,7 +34,7 @@ export function ListingCard({ listing: l, proof = [], refHandle }: { listing: Li
         </h3>
         <p className="flex items-center gap-1 text-sm text-muted">
           <MapPin className="size-3.5 shrink-0" aria-hidden />
-          {l.city}, {l.district}, {l.state}
+          <span className="truncate">{[...new Set([l.city, l.district, l.state].filter(Boolean))].join(", ")}</span>
         </p>
         <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <div>

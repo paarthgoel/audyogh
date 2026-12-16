@@ -25,8 +25,8 @@ export default function Home() {
             Industrial land, sheds &amp; warehouses — with the price and paperwork upfront.
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-white/75">
-            Every listing shows a real price, sanctioned power, land-use status and what we&apos;ve verified. Search yourself, or tell us
-            what you need and get matching options on WhatsApp.
+            Industrial parks, plots and sheds across India, with sanctioned power, land-use status and exactly what we&apos;ve verified.
+            Search yourself, or tell us what you need and get matching options on WhatsApp.
           </p>
 
           <form action="/search" className="mt-9 grid max-w-4xl gap-2 rounded-2xl bg-paper p-2 text-ink shadow-2xl sm:grid-cols-[1fr_1fr_1fr_auto]">
@@ -70,7 +70,7 @@ export default function Home() {
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <div className="grid gap-6 md:grid-cols-3">
           {[
-            { Icon: BadgeIndianRupee, title: "Prices on every listing", body: "Total, ₹/sq ft and ₹/acre — or rent per sq ft per month with lock-in and escalation. No “price on request”." },
+            { Icon: BadgeIndianRupee, title: "Prices you can compare", body: "Total, ₹/sq ft and ₹/acre, or rent per sq ft per month with lock-in and escalation. New listings must carry a price; we get current rate sheets for older projects on request." },
             { Icon: Gauge, title: "Specs plant heads ask for", body: "Sanctioned kVA, road width, clear height, docks, pollution category and CLU status — filterable, not buried in a PDF." },
             { Icon: FileCheck2, title: "Verification you can see", body: "We show which checks passed and when: KYC, title and encumbrance, land use, and dated site visits." },
           ].map(({ Icon, title, body }) => (
@@ -89,6 +89,10 @@ export default function Home() {
 
       <Suspense fallback={<SectionSkeleton />}>
         <ClusterGrid />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <StateGrid />
       </Suspense>
 
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
@@ -129,21 +133,52 @@ export default function Home() {
 
 async function HeroStats() {
   const listings = await getPublishedListings();
+  const parks = new Set(listings.map((l) => l.parkId).filter(Boolean)).size;
+  const states = new Set(listings.map((l) => l.state)).size;
   const verified = listings.filter((l) => l.verification.level >= 2).length;
   return (
     <span>
-      {listings.length} live listings · {verified} document- or site-verified · {CLUSTERS.length} clusters
+      {listings.length.toLocaleString("en-IN")} properties · {parks.toLocaleString("en-IN")} industrial parks · {states} states
+      {verified ? ` · ${verified} document- or site-verified` : ""}
     </span>
+  );
+}
+
+async function StateGrid() {
+  const listings = await getPublishedListings();
+  const counts = new Map<string, number>();
+  for (const l of listings) counts.set(l.state, (counts.get(l.state) ?? 0) + 1);
+  const states = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  if (states.length < 2) return null;
+  return (
+    <section className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
+      <SectionHead title="Browse by state" sub="Industrial parks, land and sheds across India." href="/parks" />
+      <div className="flex flex-wrap gap-2">
+        {states.map(([s, n]) => (
+          <Link key={s} href={`/search?state=${encodeURIComponent(s)}`} className="chip bg-paper px-3.5 py-2 text-sm ring-1 ring-line hover:ring-navy/40">
+            <span className="font-semibold text-ink">{s}</span> <span className="text-muted">{n.toLocaleString("en-IN")}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
 async function TrendingListings() {
   const listings = await getPublishedListings();
   const proof = await getProof(listings.map((l) => l.id));
-  const top = [...listings].sort((a, b) => proof[b.id].interestedWeek - proof[a.id].interestedWeek).slice(0, 6);
+  const top = [...listings]
+    .sort((a, b) => proof[b.id].interestedWeek - proof[a.id].interestedWeek || Number(!!b.photos?.length) - Number(!!a.photos?.length) || b.refreshedAt.localeCompare(a.refreshedAt))
+    .slice(0, 6);
+  // Only call it "in demand" when real interest backs it up.
+  const demand = top.some((l) => proof[l.id].interestedWeek > 0);
   return (
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <SectionHead title="In demand this week" sub="Ranked by businesses who marked interest in the last 7 days." href="/search?sort=relevance" />
+      <SectionHead
+        title={demand ? "In demand this week" : "Recently updated"}
+        sub={demand ? "Ranked by businesses who marked interest in the last 7 days." : "Projects with the latest information from developers."}
+        href="/search?sort=relevance"
+      />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {top.map((l) => (
           <ListingCard key={l.id} listing={l} proof={proofLines(proof[l.id])} />

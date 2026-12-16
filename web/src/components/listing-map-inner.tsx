@@ -21,10 +21,19 @@ const pinIcon = (label: string) =>
     iconSize: [0, 0],
   });
 
+// Above this many pins, price labels overlap into an unreadable blob, so pins become dots (details in the popup).
+const DENSE = 60;
+const dotIcon = L.divIcon({
+  className: "",
+  html: `<span style="display:block;width:12px;height:12px;transform:translate(-50%,-50%);border-radius:999px;background:#cc4b18;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)"></span>`,
+  iconSize: [0, 0],
+});
+
 export default function ListingMapInner({ pins, refHandle }: { pins: MapPin[]; refHandle?: string }) {
   const center: [number, number] = pins.length
     ? [pins.reduce((s, p) => s + p.lat, 0) / pins.length, pins.reduce((s, p) => s + p.lng, 0) / pins.length]
     : [21.5, 78.5];
+  const dense = pins.length > DENSE;
   const bounds = pins.length > 1 ? L.latLngBounds(pins.map((p) => [p.lat, p.lng])) : undefined;
   return (
     <MapContainer
@@ -38,7 +47,7 @@ export default function ListingMapInner({ pins, refHandle }: { pins: MapPin[]; r
       {/* OpenStreetMap tiles: no API key in client code (v1 shipped a Google key). Use a paid tile provider at scale. */}
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       {pins.map((p) => (
-        <Marker key={p.id} position={[p.lat, p.lng]} icon={pinIcon(p.price)}>
+        <Marker key={p.id} position={[p.lat, p.lng]} icon={dense ? dotIcon : pinIcon(p.price)}>
           <Popup>
             {p.slug ? (
               <Link href={`/listings/${p.slug}${refHandle ? `?ref=${refHandle}` : ""}`} className="font-semibold">

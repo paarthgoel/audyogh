@@ -17,12 +17,19 @@ export function areaSqft(l: Pick<Listing, "area">): number {
   return l.area.value * AREA_UNITS[l.area.unit].sqft;
 }
 
+/** A zero amount means the lister hasn't published a price. */
+export const hasPrice = (l: Pick<Listing, "price">) => l.price.amount > 0;
+/** A zero area means the size wasn't given (common for migrated park records). */
+export const hasArea = (l: Pick<Listing, "area">) => l.area.value > 0;
+
 export function formatArea(value: number, unit: keyof typeof AREA_UNITS): string {
+  if (!value) return "Size on request";
   return `${value.toLocaleString("en-IN")} ${AREA_UNITS[unit].label}`;
 }
 
 /** Secondary representation: acres for big land, sq ft otherwise. */
 export function altArea(l: Pick<Listing, "area">): string | null {
+  if (!hasArea(l)) return null;
   const sqft = areaSqft(l);
   if (l.area.unit !== "acre" && sqft >= 43560 / 2) return `${(sqft / 43560).toFixed(2)} acre`;
   if (l.area.unit !== "sqft") return `${Math.round(sqft).toLocaleString("en-IN")} sq ft`;
@@ -37,12 +44,15 @@ const BASIS_SUFFIX: Record<PriceBasis, string> = {
 };
 
 export function priceLabel(l: Pick<Listing, "price">): string {
+  if (!hasPrice(l)) return "Price on request";
   const compact = l.price.basis === "total" || l.price.basis === "per_acre";
   return `${inr(l.price.amount, { compact })}${BASIS_SUFFIX[l.price.basis]}`;
 }
 
-/** Total ticket size (sale) or monthly rent (lease), in rupees. */
+/** Total ticket size (sale) or monthly rent (lease), in rupees. NaN when price or size is unknown. */
 export function totalPrice(l: Pick<Listing, "price" | "area">): number {
+  if (!hasPrice(l)) return NaN;
+  if (l.price.basis !== "total" && !hasArea(l)) return NaN;
   const sqft = areaSqft(l);
   switch (l.price.basis) {
     case "total":
@@ -55,14 +65,32 @@ export function totalPrice(l: Pick<Listing, "price" | "area">): number {
   }
 }
 
-/** Normalised rates so every listing can be compared like-for-like. */
-export function normalisedRates(l: Pick<Listing, "price" | "area" | "dealType">) {
+export type Rates =
+  | { kind: "lease"; perSqftMonth: number; monthly?: number }
+  | { kind: "sale"; total: number; perSqft?: number; perAcre?: number };
+
+/**
+ * Normalised rates so every listing can be compared like-for-like.
+ * Undefined when there's no price; per-area figures are left out when the size is unknown.
+ */
+export function normalisedRates(l: Pick<Listing, "price" | "area" | "dealType">): Rates | undefined {
+  if (!hasPrice(l)) return undefined;
   const sqft = areaSqft(l);
   const total = totalPrice(l);
   if (l.price.basis === "per_sqft_month") {
-    return { perSqftMonth: l.price.amount, monthly: total };
+    return { kind: "lease", perSqftMonth: l.price.amount, monthly: Number.isFinite(total) ? total : undefined };
   }
-  return { perSqft: total / sqft, perAcre: total / (sqft / 43560), total };
+  if (!Number.isFinite(total)) return undefined;
+  return sqft > 0 ? { kind: "sale", total, perSqft: total / sqft, perAcre: total / (sqft / 43560) } : { kind: "sale", total };
+}
+
+/** One-line normalised rate, e.g. "₹4.2 L /month" or "₹1,250/sq ft · ₹5.4 Cr/acre". */
+export function ratesLabel(l: Pick<Listing, "price" | "area" | "dealType">): string {
+  const r = normalisedRates(l);
+  if (!r) return "—";
+  if (r.kind === "lease") return r.monthly !== undefined ? `${inr(r.monthly)} /month` : `${inr(r.perSqftMonth, { compact: false })}/sq ft/mo`;
+  if (r.perSqft === undefined || r.perAcre === undefined) return inr(r.total);
+  return `${inr(r.perSqft, { compact: false })}/sq ft · ${inr(r.perAcre)}/acre`;
 }
 
 export function timeAgo(iso: string, now = Date.now()): string {

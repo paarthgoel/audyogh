@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ASSET_TYPES, CLU_STATUS, DEAL_TYPES, TITLE_TYPES, VERIFICATION_LEVELS } from "@/lib/constants";
-import { altArea, formatArea, inr, normalisedRates, priceLabel } from "@/lib/format";
+import { altArea, formatArea, priceLabel, ratesLabel } from "@/lib/format";
 import { getListingById, getProof } from "@/lib/store";
 import type { Listing } from "@/lib/types";
 import { PollutionChips } from "@/components/badges";
@@ -36,7 +36,7 @@ async function Table({ searchParams }: { searchParams: PageProps<"/compare">["se
     ["Type", (l) => `${ASSET_TYPES[l.assetType].label} · ${DEAL_TYPES[l.dealType]}`],
     ["Location", (l) => `${l.city}, ${l.state}`],
     ["Price", (l) => priceLabel(l)],
-    ["Normalised", (l) => { const r = normalisedRates(l); return r.perSqftMonth ? `${inr(r.monthly!)} /month` : `${inr(r.perSqft!, { compact: false })}/sq ft · ${inr(r.perAcre!)}/acre`; }],
+    ["Normalised", (l) => ratesLabel(l)],
     ["Area", (l) => `${formatArea(l.area.value, l.area.unit)}${altArea(l) ? ` (${altArea(l)})` : ""}`],
     ["Power", (l) => (l.specs.powerKva ? `${l.specs.powerKva} kVA` : "—")],
     ["Road width", (l) => (l.specs.roadWidthFt ? `${l.specs.roadWidthFt} ft` : "—")],

@@ -9,7 +9,7 @@ import { ASSET_TYPES, CLU_STATUS, CLUSTERS, DEAL_TYPES, TITLE_TYPES, AREA_UNITS,
 import { slugify } from "./format";
 import {
   getListingById, getUserByEmail, handleTaken, insertLead, insertListing, insertUser, newId, recordView,
-  slugTaken, toggleInterest, updateLeadStatus, updateListing, getLeads, getProof,
+  slugTaken, toggleInterest, updateLeadStatus, updateListing, getLeadById, getProof,
 } from "./store";
 import type { AssetType, DealType, Lead, Listing, Pollution } from "./types";
 
@@ -336,7 +336,7 @@ export async function leadStatusAction(form: FormData) {
   const id = String(form.get("leadId") ?? "");
   const status = z.enum(["new", "contacted", "qualified", "closed", "spam"]).safeParse(form.get("status"));
   if (!status.success) return;
-  const lead = (await getLeads()).find((l) => l.id === id);
+  const lead = await getLeadById(id);
   if (!lead) return;
   if (user.role !== "admin" && lead.ownerId !== user.id) return;
   await updateLeadStatus(id, status.data as Lead["status"]);

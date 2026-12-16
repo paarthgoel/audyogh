@@ -5,6 +5,7 @@ import type { AssetType, DealType, Listing, Pollution, PostedBy } from "./types"
 export interface SearchQuery {
   q?: string;
   cluster?: string;
+  state?: string;
   asset?: AssetType;
   deal?: DealType;
   minSqft?: number;
@@ -16,7 +17,10 @@ export interface SearchQuery {
   postedBy?: PostedBy;
   sort?: "relevance" | "newest" | "price_asc" | "price_desc" | "size_desc";
   view?: "list" | "map";
+  page?: number;
 }
+
+export const PAGE_SIZE = 24;
 
 type Raw = Record<string, string | string[] | undefined>;
 
@@ -32,6 +36,8 @@ export function parseQuery(sp: Raw): SearchQuery {
   return {
     q: one(sp.q)?.slice(0, 80),
     cluster: one(sp.cluster)?.slice(0, 60),
+    // Compared by equality against in-memory listings only, never used in a database query.
+    state: one(sp.state)?.slice(0, 60),
     asset: pick(one(sp.asset), Object.keys(ASSET_TYPES) as AssetType[]),
     deal: pick(one(sp.deal), Object.keys(DEAL_TYPES) as DealType[]),
     minSqft: num(sp.minSqft),
@@ -43,6 +49,7 @@ export function parseQuery(sp: Raw): SearchQuery {
     postedBy: pick(one(sp.postedBy), Object.keys(POSTED_BY) as PostedBy[]),
     sort: pick(one(sp.sort), ["relevance", "newest", "price_asc", "price_desc", "size_desc"] as const),
     view: pick(one(sp.view), ["list", "map"] as const),
+    page: num(sp.page) ? Math.min(Math.floor(num(sp.page)!), 500) : undefined,
   };
 }
 
@@ -56,18 +63,21 @@ export function filterListings(all: Listing[], q: SearchQuery): Listing[] {
   const terms = q.q?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
   let out = all.filter((l) => {
     if (q.cluster && l.clusterSlug !== q.cluster) return false;
+    if (q.state && l.state.toLowerCase() !== q.state.toLowerCase()) return false;
     if (q.asset && l.assetType !== q.asset) return false;
     if (q.deal && l.dealType !== q.deal) return false;
     const sqft = areaSqft(l);
+    if ((q.minSqft || q.maxSqft) && !sqft) return false; // size on request can't be shown to fit
     if (q.minSqft && sqft < q.minSqft) return false;
     if (q.maxSqft && sqft > q.maxSqft) return false;
-    if (q.maxBudget && totalPrice(l) > q.maxBudget) return false;
+    // Unpriced listings can't be shown to fit a budget, so a budget filter leaves them out.
+    if (q.maxBudget && !(totalPrice(l) <= q.maxBudget)) return false;
     if (q.minKva && (l.specs.powerKva ?? 0) < q.minKva) return false;
     if (q.pollution && !l.specs.pollutionAllowed?.includes(q.pollution)) return false;
     if (q.minLevel && l.verification.level < q.minLevel) return false;
     if (q.postedBy && l.postedBy !== q.postedBy) return false;
     if (terms.length) {
-      const hay = `${l.title} ${l.summary} ${l.city} ${l.district} ${l.state} ${l.address}`.toLowerCase();
+      const hay = `${l.title} ${l.summary} ${l.city} ${l.district} ${l.state} ${l.address} ${l.developer ?? ""} ${l.category ?? ""}`.toLowerCase();
       if (!terms.every((t) => hay.includes(t))) return false;
     }
     return true;
@@ -79,19 +89,35 @@ export function filterListings(all: Listing[], q: SearchQuery): Listing[] {
       case "newest":
         return b.createdAt.localeCompare(a.createdAt);
       case "price_asc":
-        return totalPrice(a) - totalPrice(b);
+        return byPrice(a, b, 1);
       case "price_desc":
-        return totalPrice(b) - totalPrice(a);
+        return byPrice(a, b, -1);
       case "size_desc":
         return areaSqft(b) - areaSqft(a);
       default: {
-        // Relevance: verification level first, then freshness.
+        // Relevance: verification level first, then listings with real photos, then freshness.
         const lv = b.verification.level - a.verification.level;
-        return lv !== 0 ? lv : b.refreshedAt.localeCompare(a.refreshedAt);
+        if (lv !== 0) return lv;
+        const ph = Number(!!b.photos?.length) - Number(!!a.photos?.length);
+        return ph !== 0 ? ph : b.refreshedAt.localeCompare(a.refreshedAt);
       }
     }
   });
   return out;
+}
+
+/** Price sort with "price on request" always last, whichever direction. */
+function byPrice(a: Listing, b: Listing, dir: 1 | -1) {
+  const pa = totalPrice(a);
+  const pb = totalPrice(b);
+  if (Number.isNaN(pa) || Number.isNaN(pb)) return Number(Number.isNaN(pa)) - Number(Number.isNaN(pb));
+  return (pa - pb) * dir;
+}
+
+export function paginate<T>(items: T[], page = 1) {
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), pages);
+  return { items: items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE), page: current, pages };
 }
 
 /** Listings untouched for 90+ days are flagged stale (PRD §6). */

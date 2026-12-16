@@ -9,7 +9,7 @@ export function SiteFooter() {
         <div className="space-y-3">
           <Logo light />
           <p className="text-sm leading-relaxed">
-            Verified industrial land, sheds, warehouses and park plots across India — with real prices and the specs plant heads actually ask about.
+            Verified industrial land, sheds, warehouses and park plots across India, with the specs plant heads actually ask about and clear verification.
           </p>
         </div>
         <FooterCol title="Clusters" links={CLUSTERS.map((c) => ({ href: `/clusters/${c.slug}`, label: c.name }))} />

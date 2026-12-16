@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     template: "%s · Audyogh",
   },
   description:
-    "Find industrial land, factory sheds, warehouses and industrial park plots across India with real prices, power and CLU details, and verified listings. Brokers welcome.",
+    "Find industrial land, factory sheds, warehouses and industrial park plots across India with power, land-use and connectivity details, and clear verification. Brokers welcome.",
   openGraph: { siteName: "Audyogh", locale: "en_IN", type: "website" },
 };
 

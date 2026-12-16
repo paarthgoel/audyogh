@@ -1,134 +1,48 @@
 import "server-only";
 import { connection } from "next/server";
-import fs from "node:fs";
-import path from "node:path";
-import { buildSeed } from "./seed";
 import { SOCIAL_PROOF_MIN } from "./constants";
-import type { Lead, Listing, Park, Signal, User } from "./types";
+import { memoryRepo } from "./repo/memory";
+import { mongoRepo } from "./repo/mongo";
+import type { Proof, Repo } from "./repo/types";
+import type { Lead, Listing, User } from "./types";
 
 /**
- * Prototype data store: in-memory, seeded with demo data, persisted to a JSON
- * file so local restarts keep your changes. On Vercel the file lives in /tmp,
- * which is per-instance and temporary — fine for a demo, not for production.
- * Swap this module for a MongoDB implementation with the same exports (PRD §11).
+ * Data access façade. MongoDB when MONGODB_URI is set (Vercel's Atlas integration sets it),
+ * otherwise the in-memory demo store. Every call opts the caller into request-time
+ * rendering so pages always show live data.
  */
-interface Data {
-  users: User[];
-  parks: Park[];
-  listings: Listing[];
-  leads: Lead[];
-  signals: Signal[];
-}
-
-const FILE = process.env.VERCEL ? "/tmp/audyogh-store.json" : path.join(process.cwd(), ".data", "store.json");
-const g = globalThis as unknown as { __audyogh?: Data };
-
-function load(): Data {
-  if (g.__audyogh) return g.__audyogh;
-  try {
-    g.__audyogh = JSON.parse(fs.readFileSync(FILE, "utf8")) as Data;
-  } catch {
-    g.__audyogh = buildSeed();
-    persist();
-  }
-  return g.__audyogh!;
-}
-
-function persist() {
-  try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify(g.__audyogh));
-  } catch {
-    // Read-only filesystem: keep in memory only.
-  }
-}
-
-/** Every read opts the caller into request-time rendering, so pages always show live data. */
-async function db(): Promise<Data> {
+async function repo(): Promise<Repo> {
   await connection();
-  return load();
+  return process.env.MONGODB_URI ? mongoRepo : memoryRepo;
 }
 
-export const isDemo = () => !process.env.MONGODB_URI;
+/** Demo mode shows the "fictional data" banner and demo logins. Turn off with AUDYOGH_DEMO=off once real data is loaded. */
+export { isDemoMode as isDemo } from "./mode";
 
 export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
 
-// ---------- Listings ----------
+// Listings
+export const getPublishedListings = async () => (await repo()).listings.published();
+export const getListingBySlug = async (slug: string) => (await repo()).listings.bySlug(slug);
+export const getListingById = async (id: string) => (await repo()).listings.byId(id);
+export const getListingsByOwner = async (ownerId: string) => (await repo()).listings.byOwner(ownerId);
+export const getListingsByStatus = async (status: Listing["status"]) => (await repo()).listings.byStatus(status);
+export const insertListing = async (l: Listing) => (await repo()).listings.insert(l);
+export const updateListing = async (id: string, patch: Partial<Listing>) => (await repo()).listings.update(id, patch);
+export const slugTaken = async (slug: string) => (await repo()).listings.slugTaken(slug);
 
-export async function getPublishedListings(): Promise<Listing[]> {
-  const d = await db();
-  return d.listings.filter((l) => l.status === "published");
-}
+// Parks
+export const getParks = async () => (await repo()).parks.all();
+export const getParkBySlug = async (slug: string) => (await repo()).parks.bySlug(slug);
+export const getParkById = async (id: string) => (await repo()).parks.byId(id);
 
-export async function getListingBySlug(slug: string): Promise<Listing | undefined> {
-  return (await db()).listings.find((l) => l.slug === slug);
-}
-
-export async function getListingById(id: string): Promise<Listing | undefined> {
-  return (await db()).listings.find((l) => l.id === id);
-}
-
-export async function getListingsByOwner(ownerId: string): Promise<Listing[]> {
-  return (await db()).listings.filter((l) => l.ownerId === ownerId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}
-
-export async function getListingsByStatus(status: Listing["status"]): Promise<Listing[]> {
-  return (await db()).listings.filter((l) => l.status === status).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
-
-export async function insertListing(l: Listing) {
-  const d = await db();
-  d.listings.push(l);
-  persist();
-}
-
-export async function updateListing(id: string, patch: Partial<Listing>): Promise<Listing | undefined> {
-  const d = await db();
-  const l = d.listings.find((x) => x.id === id);
-  if (!l) return undefined;
-  Object.assign(l, patch);
-  persist();
-  return l;
-}
-
-export async function slugTaken(slug: string) {
-  return (await db()).listings.some((l) => l.slug === slug);
-}
-
-// ---------- Parks ----------
-
-export async function getParks(): Promise<Park[]> {
-  return (await db()).parks;
-}
-export async function getParkBySlug(slug: string) {
-  return (await db()).parks.find((p) => p.slug === slug);
-}
-export async function getParkById(id: string) {
-  return (await db()).parks.find((p) => p.id === id);
-}
-
-// ---------- Users ----------
-
-export async function getUserById(id: string) {
-  return (await db()).users.find((u) => u.id === id);
-}
-export async function getUserByEmail(email: string) {
-  return (await db()).users.find((u) => u.email.toLowerCase() === email.toLowerCase());
-}
-export async function getUserByHandle(handle: string) {
-  return (await db()).users.find((u) => u.handle === handle);
-}
-export async function getBrokers() {
-  return (await db()).users.filter((u) => u.role === "lister" && u.handle);
-}
-export async function insertUser(u: User) {
-  const d = await db();
-  d.users.push(u);
-  persist();
-}
-export async function handleTaken(handle: string) {
-  return (await db()).users.some((u) => u.handle === handle);
-}
+// Users
+export const getUserById = async (id: string) => (await repo()).users.byId(id);
+export const getUserByEmail = async (email: string) => (await repo()).users.byEmail(email);
+export const getUserByHandle = async (handle: string) => (await repo()).users.byHandle(handle);
+export const getBrokers = async () => (await repo()).users.brokers();
+export const insertUser = async (u: User) => (await repo()).users.insert(u);
+export const handleTaken = async (handle: string) => (await repo()).users.handleTaken(handle);
 
 /** Public fields only — never send passwordHash/email to the client (v1 leaked hashes). */
 export type PublicUser = Pick<User, "id" | "name" | "company" | "handle" | "bio" | "rera" | "clusters" | "kycVerified" | "since" | "listerType">;
@@ -137,86 +51,19 @@ export function toPublicUser(u: User): PublicUser {
   return { id, name, company, handle, bio, rera, clusters, kycVerified, since, listerType };
 }
 
-// ---------- Leads ----------
+// Leads
+export const insertLead = async (l: Lead) => (await repo()).leads.insert(l);
+export const getLeads = async (filter: { ownerId?: string } = {}) => (await repo()).leads.list(filter);
+export const getLeadById = async (id: string) => (await repo()).leads.byId(id);
+export const updateLeadStatus = async (id: string, status: Lead["status"]) => (await repo()).leads.setStatus(id, status);
 
-export async function insertLead(l: Lead) {
-  const d = await db();
-  d.leads.push(l);
-  persist();
-}
-export async function getLeads(filter: { ownerId?: string } = {}) {
-  const d = await db();
-  return d.leads
-    .filter((l) => (filter.ownerId ? l.ownerId === filter.ownerId : true))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-}
-export async function updateLeadStatus(id: string, status: Lead["status"]) {
-  const d = await db();
-  const l = d.leads.find((x) => x.id === id);
-  if (l) {
-    l.status = status;
-    persist();
-  }
-}
+// Signals / social proof
+export const hasInterest = async (listingId: string, visitorId: string) => (await repo()).signals.hasInterest(listingId, visitorId);
+export const toggleInterest = async (listingId: string, visitorId: string, refHandle?: string) => (await repo()).signals.toggleInterest(listingId, visitorId, refHandle);
+export const recordView = async (listingId: string, visitorId: string, refHandle?: string) => (await repo()).signals.recordView(listingId, visitorId, refHandle);
+export const getProof = async (listingIds: string[]) => (await repo()).signals.proof(listingIds);
 
-// ---------- Signals / social proof ----------
-
-export async function hasInterest(listingId: string, visitorId: string) {
-  return (await db()).signals.some((s) => s.listingId === listingId && s.kind === "interest" && s.visitorId === visitorId);
-}
-
-export async function toggleInterest(listingId: string, visitorId: string, refHandle?: string): Promise<boolean> {
-  const d = await db();
-  const i = d.signals.findIndex((s) => s.listingId === listingId && s.kind === "interest" && s.visitorId === visitorId);
-  if (i >= 0) {
-    d.signals.splice(i, 1);
-    persist();
-    return false;
-  }
-  d.signals.push({ listingId, kind: "interest", visitorId, refHandle, at: new Date().toISOString() });
-  persist();
-  return true;
-}
-
-export async function recordView(listingId: string, visitorId: string, refHandle?: string) {
-  const d = await db();
-  const today = new Date().toISOString().slice(0, 10);
-  const dup = d.signals.some((s) => s.listingId === listingId && s.kind === "view" && s.visitorId === visitorId && s.at.startsWith(today));
-  if (dup) return;
-  d.signals.push({ listingId, kind: "view", visitorId, refHandle, at: new Date().toISOString() });
-  persist();
-}
-
-export interface Proof {
-  interested: number;
-  interestedWeek: number;
-  enquiriesWeek: number;
-  siteVisitsWeek: number;
-  viewsWeek: number;
-}
-
-export async function getProof(listingIds: string[]): Promise<Record<string, Proof>> {
-  const d = await db();
-  const weekAgo = Date.now() - 7 * 86_400_000;
-  const out: Record<string, Proof> = {};
-  for (const id of listingIds) out[id] = { interested: 0, interestedWeek: 0, enquiriesWeek: 0, siteVisitsWeek: 0, viewsWeek: 0 };
-  for (const s of d.signals) {
-    const p = out[s.listingId];
-    if (!p) continue;
-    const recent = new Date(s.at).getTime() >= weekAgo;
-    if (s.kind === "interest") {
-      p.interested++;
-      if (recent) p.interestedWeek++;
-    } else if (recent) p.viewsWeek++;
-  }
-  for (const l of d.leads) {
-    const p = l.listingId ? out[l.listingId] : undefined;
-    if (!p || new Date(l.createdAt).getTime() < weekAgo) continue;
-    if (l.kind === "site_visit") p.siteVisitsWeek++;
-    else if (l.kind === "enquiry") p.enquiriesWeek++;
-  }
-  return out;
-}
+export type { Proof };
 
 /** Proof lines worth showing publicly (thresholded so nothing reads "0 interested"). */
 export function proofLines(p: Proof | undefined): string[] {

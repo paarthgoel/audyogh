@@ -8,8 +8,8 @@ import { altArea, formatArea, inr, normalisedRates, priceLabel, timeAgo } from "
 import { isStale } from "@/lib/search";
 import { currentUser, visitorId } from "@/lib/auth";
 import { getListingBySlug, getParkById, getProof, getPublishedListings, getUserById, hasInterest, proofLines, toPublicUser } from "@/lib/store";
-import type { Listing } from "@/lib/types";
-import { AssetVisual } from "@/components/asset-visual";
+import type { DistanceKey, Listing } from "@/lib/types";
+import { PhotoGallery } from "@/components/property-photos";
 import { PollutionChips, ProofLine, VerificationBadge } from "@/components/badges";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { InterestButton } from "@/components/interest-button";
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/listings/[slug]">
     title,
     description,
     alternates: { canonical: `/listings/${l.slug}` },
-    openGraph: { title, description, type: "website", url: `/listings/${l.slug}` },
+    openGraph: { title, description, type: "website", url: `/listings/${l.slug}`, ...(l.photos?.length ? { images: [{ url: l.photos[0] }] } : {}) },
   };
 }
 
@@ -69,22 +69,45 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
     description: l.summary,
     datePosted: l.createdAt,
     url: `/listings/${l.slug}`,
-    offers: { "@type": "Offer", price: Math.round(rates.total ?? rates.monthly ?? l.price.amount), priceCurrency: "INR", businessFunction: l.dealType === "lease" ? "http://purl.org/goodrelations/v1#LeaseOut" : "http://purl.org/goodrelations/v1#Sell" },
+    ...(rates
+      ? {
+          offers: {
+            "@type": "Offer",
+            price: Math.round(rates.kind === "lease" ? (rates.monthly ?? rates.perSqftMonth) : rates.total),
+            priceCurrency: "INR",
+            businessFunction: l.dealType === "lease" ? "http://purl.org/goodrelations/v1#LeaseOut" : "http://purl.org/goodrelations/v1#Sell",
+          },
+        }
+      : {}),
+    ...(l.photos?.length ? { image: l.photos } : {}),
     address: { "@type": "PostalAddress", addressLocality: l.city, addressRegion: l.state, addressCountry: "IN" },
     geo: { "@type": "GeoCoordinates", latitude: l.lat, longitude: l.lng },
   };
+  const faqLd = l.faqs?.length
+    ? {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: l.faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+      }
+    : undefined;
 
   return (
     <article className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      {faqLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd).replace(/</g, "\\u003c") }} />}
       <ViewBeacon listingId={l.id} refHandle={creditHandle} />
 
       <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-sm text-muted">
         <Link href="/search" className="hover:text-ink">Search</Link>
         <ChevronRight className="size-3.5" aria-hidden />
-        {cluster && (
+        {cluster ? (
           <>
             <Link href={`/clusters/${cluster.slug}`} className="hover:text-ink">{cluster.name}</Link>
+            <ChevronRight className="size-3.5" aria-hidden />
+          </>
+        ) : (
+          <>
+            <Link href={`/search?state=${encodeURIComponent(l.state)}`} className="hover:text-ink">{l.state}</Link>
             <ChevronRight className="size-3.5" aria-hidden />
           </>
         )}
@@ -111,15 +134,14 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
             </div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{l.title}</h1>
             <p className="flex items-center gap-1.5 text-muted">
-              <MapPin className="size-4" aria-hidden /> {l.address}, {l.city}, {l.district}, {l.state}
+              <MapPin className="size-4 shrink-0" aria-hidden /> {placeLine(l)}
             </p>
             <p className="text-sm text-muted">
-              Listed {timeAgo(l.createdAt)} · Availability confirmed {timeAgo(l.refreshedAt)}
+              {l.source ? <>Carried over from Indlay · last updated {timeAgo(l.refreshedAt)}</> : <>Listed {timeAgo(l.createdAt)} · Availability confirmed {timeAgo(l.refreshedAt)}</>}
             </p>
           </header>
 
-          <AssetVisual type={l.assetType} className="aspect-[16/7] rounded-[var(--radius-card)]" label={`${ASSET_TYPES[l.assetType].label}: ${l.title}`} />
-          <p className="-mt-6 text-xs text-muted">Photos are added after Audyogh&apos;s site visit. Request a site visit to see it in person.</p>
+          <PhotoGallery photos={l.photos} type={l.assetType} title={l.title} />
 
           <section className="card p-6">
             <div className="flex flex-wrap items-end justify-between gap-6">
@@ -131,17 +153,23 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
                 </p>
               </div>
               <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm sm:grid-cols-3">
-                {"monthly" in rates && rates.monthly !== undefined ? (
-                  <>
-                    <Stat k="Monthly rent" v={inr(rates.monthly)} />
-                    <Stat k="Annual rent" v={inr(rates.monthly * 12)} />
-                    {l.lease?.depositMonths ? <Stat k="Deposit" v={`${l.lease.depositMonths} months · ${inr(rates.monthly * l.lease.depositMonths)}`} /> : null}
-                  </>
+                {!rates ? (
+                  <p className="col-span-full max-w-xs text-sm text-muted">The developer shares current rates on enquiry. Ask below and we&apos;ll get you the latest price sheet.</p>
+                ) : rates.kind === "lease" ? (
+                  rates.monthly !== undefined ? (
+                    <>
+                      <Stat k="Monthly rent" v={inr(rates.monthly)} />
+                      <Stat k="Annual rent" v={inr(rates.monthly * 12)} />
+                      {l.lease?.depositMonths ? <Stat k="Deposit" v={`${l.lease.depositMonths} months · ${inr(rates.monthly * l.lease.depositMonths)}`} /> : null}
+                    </>
+                  ) : (
+                    <Stat k="Rent" v={`${inr(rates.perSqftMonth, { compact: false })}/sq ft/mo`} />
+                  )
                 ) : (
                   <>
-                    <Stat k="Total" v={inr(rates.total!)} />
-                    <Stat k="Per sq ft" v={inr(rates.perSqft!, { compact: false })} />
-                    <Stat k="Per acre" v={inr(rates.perAcre!)} />
+                    <Stat k="Total" v={inr(rates.total)} />
+                    {rates.perSqft !== undefined && <Stat k="Per sq ft" v={inr(rates.perSqft, { compact: false })} />}
+                    {rates.perAcre !== undefined && <Stat k="Per acre" v={inr(rates.perAcre)} />}
                   </>
                 )}
               </dl>
@@ -164,6 +192,15 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
           <section>
             <h2 className="mb-3 text-xl font-semibold">About this property</h2>
             <p className="leading-relaxed text-ink/85">{l.summary}</p>
+            {(l.developer || l.category || l.plotSizes?.length) && (
+              <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                {l.developer && <div><dt className="text-muted">Developer</dt><dd className="font-medium">{l.developer}</dd></div>}
+                {l.category && <div><dt className="text-muted">Category</dt><dd className="font-medium">{l.category}</dd></div>}
+                {l.rera && <div><dt className="text-muted">RERA</dt><dd className="font-medium">{l.rera}</dd></div>}
+                {l.plotSizes?.length ? <div><dt className="text-muted">Plot sizes</dt><dd className="font-medium">{l.plotSizes.join(" · ")}</dd></div> : null}
+              </dl>
+            )}
+            {l.description && <LongText text={l.description} />}
             {l.highlights.length > 0 && (
               <ul className="mt-4 grid gap-2 sm:grid-cols-2">
                 {l.highlights.map((h) => (
@@ -177,7 +214,7 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
 
           <section className="grid gap-4 md:grid-cols-2">
             <SpecCard title="Size & building">
-              <Row k="Plot / area" v={`${formatArea(l.area.value, l.area.unit)}${altArea(l) ? ` (${altArea(l)})` : ""}`} />
+              <Row k={l.parkId ? "Project size" : "Plot / area"} v={`${formatArea(l.area.value, l.area.unit)}${altArea(l) ? ` (${altArea(l)})` : ""}`} />
               {l.area.unit === "bigha" && <Row k="Note" v="Bigha size varies by state; confirm with the lister." />}
               <Row k="Built-up" v={l.builtUpSqft ? `${l.builtUpSqft.toLocaleString("en-IN")} sq ft` : "—"} />
               <Row k="Clear height" v={l.specs.clearHeightFt ? `${l.specs.clearHeightFt} ft` : "—"} />
@@ -213,9 +250,7 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
             <SpecCard title="Connectivity">
               {(
                 [["highway", "National highway"], ["airport", "Airport"], ["rail", "Railway station"], ["port", "Seaport"], ["icd", "ICD / container depot"], ["city", "City centre"]] as const
-              ).map(([k, label]) =>
-                l.distancesKm[k] !== undefined ? <Row key={k} k={label} v={`${l.distancesKm[k]} km`} /> : null,
-              )}
+              ).map(([k, label]) => <DistanceRow key={k} l={l} k={k} label={label} />)}
             </SpecCard>
             {l.lease && (
               <SpecCard title="Lease terms">
@@ -262,8 +297,29 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
           <section>
             <h2 className="mb-3 text-xl font-semibold">Location</h2>
             <ListingMap className="h-80" pins={[{ id: l.id, slug: l.slug, title: l.title, price: priceLabel(l), lat: l.lat, lng: l.lng }]} />
-            <p className="mt-2 text-xs text-muted">Pin shows the approximate area. The exact location is shared on enquiry.</p>
+            <p className="mt-2 text-xs text-muted">
+              {l.approxLocation ? `Location not yet pinned: the marker shows ${l.district || l.state}, not the site. Ask for the exact location.` : "Pin shows the approximate area. The exact location is shared on enquiry."}
+            </p>
           </section>
+
+          {l.faqs?.length ? (
+            <section>
+              <h2 className="mb-3 text-xl font-semibold">Questions buyers ask</h2>
+              <div className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-paper">
+                {l.faqs.map((f) => (
+                  <details key={f.q} className="group px-5 py-4">
+                    <summary className="cursor-pointer list-none font-medium marker:hidden">
+                      <span className="flex items-start justify-between gap-4">
+                        {f.q}
+                        <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
+                      </span>
+                    </summary>
+                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink/80">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -307,9 +363,11 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
 async function Similar({ listing }: { listing: Listing }) {
   const all = await getPublishedListings();
   const similar = all
-    .filter((x) => x.id !== listing.id && (x.clusterSlug === listing.clusterSlug || x.assetType === listing.assetType))
-    .sort((a, b) => Number(b.clusterSlug === listing.clusterSlug) - Number(a.clusterSlug === listing.clusterSlug))
-    .slice(0, 3);
+    .filter((x) => x.id !== listing.id && (x.state === listing.state || (listing.clusterSlug !== "" && x.clusterSlug === listing.clusterSlug)))
+    .map((x) => ({ x, score: Number(x.district === listing.district) * 4 + Number(x.assetType === listing.assetType) * 2 + Number(!!x.photos?.length) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(({ x }) => x);
   if (!similar.length) return null;
   const proof = await getProof(similar.map((s) => s.id));
   return (
@@ -321,6 +379,53 @@ async function Similar({ listing }: { listing: Listing }) {
         ))}
       </div>
     </section>
+  );
+}
+
+/** "Khekada, Baghpat, 250101, Uttar Pradesh" without repeating parts. */
+function placeLine(l: Listing) {
+  const parts = [l.address, l.city, l.district, l.state].flatMap((p) => p.split(",").map((x) => x.trim())).filter(Boolean);
+  const seen = new Set<string>();
+  return parts.filter((p) => !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase())).join(", ");
+}
+
+function DistanceRow({ l, k, label }: { l: Listing; k: DistanceKey; label: string }) {
+  const km = l.distancesKm[k];
+  const name = l.distanceLabels?.[k];
+  if (km === undefined && !name) return null;
+  return <Row k={label} v={[name, km !== undefined ? `${km} km` : null].filter(Boolean).join(" · ")} />;
+}
+
+/** Plain-text description: blank lines are paragraphs, "• " lines are bullets. Long text folds. */
+function LongText({ text }: { text: string }) {
+  const blocks = text.split(/\n{2,}/);
+  const body = (bs: string[]) =>
+    bs.map((b, i) => {
+      const lines = b.split("\n").filter(Boolean);
+      if (lines.length && lines.every((x) => x.startsWith("• "))) {
+        return (
+          <ul key={i} className="list-disc space-y-1 pl-5">
+            {lines.map((x, j) => <li key={j}>{x.slice(2)}</li>)}
+          </ul>
+        );
+      }
+      return lines.map((x, j) =>
+        x.startsWith("• ") ? (
+          <p key={`${i}-${j}`} className="pl-4 -indent-3">{x}</p>
+        ) : (
+          <p key={`${i}-${j}`} className={lines.length === 1 && x.length < 60 && x.endsWith(":") ? "font-semibold text-ink" : ""}>{x}</p>
+        ),
+      );
+    });
+  if (blocks.length <= 3 && text.length < 900) return <div className="mt-4 space-y-3 leading-relaxed text-ink/85">{body(blocks)}</div>;
+  return (
+    <details className="group mt-4">
+      <summary className="cursor-pointer list-none">
+        <div className="space-y-3 leading-relaxed text-ink/85 group-open:hidden">{body(blocks.slice(0, 2))}</div>
+        <span className="mt-3 inline-block text-sm font-semibold text-navy hover:underline group-open:hidden">Read the full description</span>
+      </summary>
+      <div className="space-y-3 leading-relaxed text-ink/85">{body(blocks)}</div>
+    </details>
   );
 }
 

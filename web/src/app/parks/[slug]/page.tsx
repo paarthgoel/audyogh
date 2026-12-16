@@ -7,10 +7,15 @@ import { getParkBySlug, getProof, getPublishedListings, proofLines } from "@/lib
 import { ListingCard } from "@/components/listing-card";
 import { ListingMap } from "@/components/listing-map";
 import { PollutionChips } from "@/components/badges";
+import { PhotoGallery } from "@/components/property-photos";
+
+const OWNERSHIP = { government: "Government", private: "Private", ppp: "Public–private", jv: "Joint venture" } as const;
 
 export async function generateMetadata({ params }: PageProps<"/parks/[slug]">): Promise<Metadata> {
   const p = await getParkBySlug((await params).slug);
-  return p ? { title: `${p.name}, ${p.city}`, description: p.description } : { title: "Park not found" };
+  return p
+    ? { title: `${p.name}, ${p.city}`, description: p.description, alternates: { canonical: `/parks/${p.slug}` }, ...(p.photos?.length ? { openGraph: { images: [{ url: p.photos[0] }] } } : {}) }
+    : { title: "Park not found" };
 }
 
 export default function ParkPage({ params }: PageProps<"/parks/[slug]">) {
@@ -28,10 +33,15 @@ async function Park({ params }: { params: PageProps<"/parks/[slug]">["params"] }
   const proof = await getProof(units.map((u) => u.id));
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <p className="eyebrow">{clusterBySlug(p.clusterSlug)?.name} · {p.state}</p>
+      <p className="eyebrow">{[clusterBySlug(p.clusterSlug)?.name ?? p.city, p.state].filter(Boolean).join(" · ")}</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight">{p.name}</h1>
-      <p className="mt-2 text-muted">Developed by {p.developer} · {p.ownership.toUpperCase()} · {p.totalAcres} acres</p>
+      <p className="mt-2 text-muted">
+        {[`Developed by ${p.developer}`, OWNERSHIP[p.ownership], p.totalAcres ? `${p.totalAcres.toLocaleString("en-IN")} acres` : null].filter(Boolean).join(" · ")}
+      </p>
       <p className="mt-4 max-w-3xl text-lg text-ink/85">{p.description}</p>
+      <div className="mt-8">
+        <PhotoGallery photos={p.photos} type="park_plot" title={p.name} />
+      </div>
 
       <div className="mt-8 grid gap-5 md:grid-cols-3">
         <div className="card p-5">
@@ -47,14 +57,18 @@ async function Park({ params }: { params: PageProps<"/parks/[slug]">["params"] }
         </div>
         <div className="card p-5">
           <h2 className="mb-3 font-semibold">Incentives</h2>
-          <ul className="space-y-2 text-sm">
-            {p.incentives.map((i) => <li key={i} className="flex gap-2"><Landmark className="size-4 shrink-0 text-accent" aria-hidden /> {i}</li>)}
-          </ul>
+          {p.incentives.length ? (
+            <ul className="space-y-2 text-sm">
+              {p.incentives.map((i) => <li key={i} className="flex gap-2"><Landmark className="size-4 shrink-0 text-accent" aria-hidden /> {i}</li>)}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">Not listed yet. {p.state} has state industrial-policy subsidies; ask us which apply to your project.</p>
+          )}
           <p className="mt-3 text-xs text-muted">Eligibility depends on sector, investment and state policy. Confirm with the state nodal agency.</p>
         </div>
       </div>
 
-      <h2 className="mb-4 mt-12 text-2xl font-bold tracking-tight">Available inside this park</h2>
+      <h2 className="mb-4 mt-12 text-2xl font-bold tracking-tight">{units.length === 1 && units[0].source ? "Plots and pricing" : "Available inside this park"}</h2>
       {units.length ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {units.map((u) => <ListingCard key={u.id} listing={u} proof={proofLines(proof[u.id])} />)}
@@ -64,6 +78,7 @@ async function Park({ params }: { params: PageProps<"/parks/[slug]">["params"] }
       )}
       <div className="mt-10">
         <ListingMap className="h-80" pins={[{ id: p.id, slug: "", title: p.name, price: p.name, lat: p.lat, lng: p.lng }]} />
+        {p.approxLocation && <p className="mt-2 text-xs text-muted">Location not yet pinned: the marker shows {p.city || p.state}, not the park.</p>}
       </div>
     </div>
   );

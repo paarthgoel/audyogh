@@ -17,9 +17,10 @@ Audyogh is an industrial real-estate marketplace for India. Start with [README.m
 ## Architecture
 
 - **Data**
-  - `src/lib/store.ts` is the only data-access module. It is a demo store held in memory, with the JSON file in `.data/` as a backup.
+  - `src/lib/store.ts` is the only data-access module pages use. It picks a backend in `src/lib/repo/`: MongoDB when `MONGODB_URI` is set, otherwise memory with a JSON file in `.data/`.
   - Every read calls `await connection()`, so pages always show live data.
-  - Keep its exported function signatures when you swap in MongoDB.
+  - Starting data comes from `src/lib/initial-data.ts`: real projects migrated from Indlay (`data/indlay-import.json`, read from disk) plus fictional demo data when demo mode is on. Bump `DATA_VERSION` when it changes so local stores rebuild.
+  - List queries leave out `description` and `faqs` on MongoDB. Only the detail page reads them.
 - **Server actions** (`src/lib/actions.ts`)
   - Check every input with zod.
   - Enforce authentication, roles and ownership inside each action.
@@ -52,8 +53,13 @@ Audyogh is an industrial real-estate marketplace for India. Start with [README.m
   - Always include a price basis: `total`, `per_sqft`, `per_acre` or `per_sqft_month`.
   - Format with `inr()` / `priceLabel()` from `src/lib/format.ts` (lakh and crore).
   - Store area together with its unit, and use `areaSqft()` to normalise it.
+- **Migrated Indlay data:**
+  - Real records. Never seed interest or views for them, and they start at verification level 0.
+  - A price of 0 means "on request" and an area of 0 means "size on request". Use `hasPrice()` / `hasArea()`, and expect `normalisedRates()` to return `undefined`.
+  - `clusterSlug` may be `""` for properties outside the launch clusters. Fall back to city and state.
+  - Descriptions are plain text. Render them as text, never as HTML.
 - **Content:**
-  - No hotlinked or borrowed assets (v1 hotlinked indlay.com).
+  - No hotlinked or borrowed assets (v1 hotlinked indlay.com). Photos live in our Vercel Blob store.
   - No stock photos posing as property photos.
   - No real people's or companies' names in demo data.
 - **Broker attribution:** `?ref=<handle>` on listing URLs credits leads and interest to that broker. Storefront links must keep the ref.

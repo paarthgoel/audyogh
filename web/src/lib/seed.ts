@@ -92,6 +92,7 @@ export function buildSeed() {
   const L = (x: Partial<Listing> & Pick<Listing, "id" | "slug" | "title" | "summary" | "assetType" | "dealType" | "ownerId" | "postedBy" | "clusterSlug" | "city" | "district" | "state" | "address" | "lat" | "lng" | "area" | "price" | "specs" | "verification">, created: number, refreshed: number): Listing => ({
     ...base,
     ...x,
+    title: `${x.title} (demo)`,
     createdAt: ago(created),
     refreshedAt: ago(refreshed),
   });
