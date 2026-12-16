@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Compare properties", robots: { index
 
 export default function ComparePage({ searchParams }: PageProps<"/compare">) {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 lg:px-8">
       <h1 className="text-3xl font-bold tracking-tight">Compare properties</h1>
       <Suspense fallback={<div className="mt-6 h-96 animate-pulse rounded-2xl bg-ink/5" />}>
         <Table searchParams={searchParams} />

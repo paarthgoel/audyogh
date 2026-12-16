@@ -8,6 +8,7 @@ import { ListingCard } from "@/components/listing-card";
 import { ListingMap } from "@/components/listing-map";
 import { PollutionChips } from "@/components/badges";
 import { PhotoGallery } from "@/components/property-photos";
+import { parkPin } from "@/lib/pins";
 
 const OWNERSHIP = { government: "Government", private: "Private", ppp: "Public–private", jv: "Joint venture" } as const;
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/parks/[slug]">): 
 
 export default function ParkPage({ params }: PageProps<"/parks/[slug]">) {
   return (
-    <Suspense fallback={<div className="mx-auto h-96 max-w-7xl animate-pulse px-6 py-10"><div className="h-full rounded-2xl bg-ink/5" /></div>}>
+    <Suspense fallback={<div className="mx-auto h-96 max-w-[1320px] animate-pulse px-6 py-10"><div className="h-full rounded-2xl bg-ink/5" /></div>}>
       <Park params={params} />
     </Suspense>
   );
@@ -32,9 +33,9 @@ async function Park({ params }: { params: PageProps<"/parks/[slug]">["params"] }
   const units = (await getPublishedListings()).filter((l) => l.parkId === p.id);
   const proof = await getProof(units.map((u) => u.id));
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <div className="container-x py-10">
       <p className="eyebrow">{[clusterBySlug(p.clusterSlug)?.name ?? p.city, p.state].filter(Boolean).join(" · ")}</p>
-      <h1 className="mt-2 text-4xl font-bold tracking-tight">{p.name}</h1>
+      <h1 className="mt-2 text-3xl font-semibold md:text-5xl">{p.name}</h1>
       <p className="mt-2 text-muted">
         {[`Developed by ${p.developer}`, OWNERSHIP[p.ownership], p.totalAcres ? `${p.totalAcres.toLocaleString("en-IN")} acres` : null].filter(Boolean).join(" · ")}
       </p>
@@ -43,7 +44,7 @@ async function Park({ params }: { params: PageProps<"/parks/[slug]">["params"] }
         <PhotoGallery photos={p.photos} type="park_plot" title={p.name} />
       </div>
 
-      <div className="mt-8 grid gap-5 md:grid-cols-3">
+      <div className="mt-10 grid gap-5 md:grid-cols-3">
         <div className="card p-5">
           <h2 className="mb-3 font-semibold">Amenities</h2>
           <ul className="space-y-2 text-sm">
@@ -77,7 +78,7 @@ async function Park({ params }: { params: PageProps<"/parks/[slug]">["params"] }
         <p className="card p-6 text-muted">No units listed right now. Post a requirement and we&apos;ll check with the developer.</p>
       )}
       <div className="mt-10">
-        <ListingMap className="h-80" pins={[{ id: p.id, slug: "", title: p.name, price: p.name, lat: p.lat, lng: p.lng }]} />
+        <ListingMap className="h-96" pins={[parkPin(p)]} />
         {p.approxLocation && <p className="mt-2 text-xs text-muted">Location not yet pinned: the marker shows {p.city || p.state}, not the park.</p>}
       </div>
     </div>

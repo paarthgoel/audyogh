@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { listingPin } from "@/lib/pins";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BadgeCheck, Building, MapPin, MessageCircle } from "lucide-react";
 import { ASSET_TYPES, clusterBySlug } from "@/lib/constants";
-import { daysSince, priceLabel, waLink } from "@/lib/format";
+import { daysSince, waLink } from "@/lib/format";
 import { getLeads, getListingsByOwner, getProof, getUserByHandle, proofLines, toPublicUser } from "@/lib/store";
 import { ListingCard } from "@/components/listing-card";
 import { ListingMap } from "@/components/listing-map";
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: PageProps<"/b/[handle]">): Pr
 
 export default function StorefrontPage({ params }: PageProps<"/b/[handle]">) {
   return (
-    <Suspense fallback={<div className="mx-auto h-96 max-w-7xl animate-pulse px-6 py-10"><div className="h-full rounded-2xl bg-ink/5" /></div>}>
+    <Suspense fallback={<div className="mx-auto h-96 max-w-[1320px] animate-pulse px-6 py-10"><div className="h-full rounded-2xl bg-ink/5" /></div>}>
       <Storefront params={params} />
     </Suspense>
   );
@@ -50,7 +51,7 @@ async function Storefront({ params }: { params: PageProps<"/b/[handle]">["params
   return (
     <div>
       <section className="border-b border-line bg-paper">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto]">
+        <div className="mx-auto grid max-w-[1320px] gap-8 px-4 py-10 sm:px-6 lg:px-8 md:grid-cols-[1fr_auto]">
           <div className="flex gap-5">
             <div className="grid size-20 shrink-0 place-items-center rounded-2xl bg-navy text-2xl font-bold text-white" aria-hidden>
               {name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}
@@ -83,7 +84,7 @@ async function Storefront({ params }: { params: PageProps<"/b/[handle]">["params
             <ShareButtons path={`/b/${handle}`} text={`${name} — live industrial listings on Audyogh`} />
           </div>
         </div>
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 pb-8 sm:grid-cols-4 sm:px-6">
+        <div className="mx-auto grid max-w-[1320px] grid-cols-2 gap-4 px-4 pb-8 sm:grid-cols-4 sm:px-6 lg:px-8">
           <Kpi v={live.length} k="Live listings" />
           <Kpi v={totalInterested} k="Businesses interested" />
           <Kpi v={leadsMonth} k="Enquiries (30 days)" />
@@ -91,7 +92,7 @@ async function Storefront({ params }: { params: PageProps<"/b/[handle]">["params
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Live inventory</h2>
@@ -109,7 +110,7 @@ async function Storefront({ params }: { params: PageProps<"/b/[handle]">["params
         {live.length > 0 && (
           <div className="mt-10">
             <h2 className="mb-4 text-xl font-semibold">On the map</h2>
-            <ListingMap refHandle={handle} className="h-96" pins={live.map((l) => ({ id: l.id, slug: l.slug, title: l.title, price: priceLabel(l), lat: l.lat, lng: l.lng }))} />
+            <ListingMap refHandle={handle} className="h-96" pins={live.map(listingPin)} />
           </div>
         )}
       </div>

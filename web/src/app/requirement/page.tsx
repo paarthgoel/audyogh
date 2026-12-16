@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function RequirementPage({ searchParams }: PageProps<"/requirement">) {
   return (
-    <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
+    <div className="mx-auto grid max-w-[1320px] gap-10 px-4 py-12 sm:px-6 lg:px-8 lg:grid-cols-[1fr_1.4fr]">
       <div>
         <p className="eyebrow">Requirement desk</p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight">Tell us what you need. We&apos;ll find it.</h1>

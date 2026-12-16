@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { AlertTriangle, CheckCircle2, ChevronRight, Circle, Clock, MapPin } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, ChevronRight, Circle, Clock, Container, Factory, Hammer, HardHat, LandPlot, MapPin, Plane, Route, Ruler, ScrollText, Ship, TrainFront } from "lucide-react";
 import { ASSET_TYPES, CLU_STATUS, DEAL_TYPES, POSTED_BY, TITLE_TYPES, VERIFICATION_LEVELS, clusterBySlug } from "@/lib/constants";
-import { altArea, formatArea, inr, normalisedRates, priceLabel, timeAgo } from "@/lib/format";
+import { altArea, daysSince, formatArea, hasPrice, inr, normalisedRates, priceLabel, ratesLabel, timeAgo } from "@/lib/format";
 import { isStale } from "@/lib/search";
 import { currentUser, visitorId } from "@/lib/auth";
 import { getListingBySlug, getParkById, getProof, getPublishedListings, getUserById, hasInterest, proofLines, toPublicUser } from "@/lib/store";
 import type { DistanceKey, Listing } from "@/lib/types";
 import { PhotoGallery } from "@/components/property-photos";
+import { SaveButton } from "@/components/saved";
+import { listingPin } from "@/lib/pins";
 import { PollutionChips, ProofLine, VerificationBadge } from "@/components/badges";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { InterestButton } from "@/components/interest-button";
@@ -35,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/listings/[slug]">
 
 export default function ListingPage({ params, searchParams }: PageProps<"/listings/[slug]">) {
   return (
-    <Suspense fallback={<div className="mx-auto h-[70vh] max-w-7xl animate-pulse px-6 py-8"><div className="h-full rounded-2xl bg-ink/5" /></div>}>
+    <Suspense fallback={<div className="mx-auto h-[70vh] max-w-[1320px] animate-pulse px-6 py-8"><div className="h-full rounded-2xl bg-ink/5" /></div>}>
       <ListingContent params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -92,62 +94,102 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
     : undefined;
 
   return (
-    <article className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <article className="container-x pt-6 pb-16">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       {faqLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd).replace(/</g, "\\u003c") }} />}
       <ViewBeacon listingId={l.id} refHandle={creditHandle} />
 
-      <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-sm text-muted">
-        <Link href="/search" className="hover:text-ink">Search</Link>
-        <ChevronRight className="size-3.5" aria-hidden />
-        {cluster ? (
-          <>
-            <Link href={`/clusters/${cluster.slug}`} className="hover:text-ink">{cluster.name}</Link>
-            <ChevronRight className="size-3.5" aria-hidden />
-          </>
-        ) : (
-          <>
-            <Link href={`/search?state=${encodeURIComponent(l.state)}`} className="hover:text-ink">{l.state}</Link>
-            <ChevronRight className="size-3.5" aria-hidden />
-          </>
-        )}
-        <span className="truncate text-ink">{l.title}</span>
-      </nav>
+      <div className="relative">
+        <PhotoGallery photos={l.photos} type={l.assetType} title={l.title} />
+        <div className="absolute top-3 right-3 z-10 flex gap-2">
+          <SaveButton item={{ id: l.id, slug: l.slug, title: l.title }} variant="inline" />
+        </div>
+      </div>
 
       {l.status !== "published" && (
-        <div className="mb-4 rounded-xl bg-warn-50 px-4 py-3 text-sm text-warn">
+        <div className="mt-4 rounded-xl bg-warn-50 px-4 py-3 text-sm text-warn">
           {l.status === "closed" ? "This property has been marked sold / let out by the lister." : `Preview — status: ${l.status}. Only you and Audyogh admins can see this page.`}
           {l.rejectionReason && <> Reason: {l.rejectionReason}</>}
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
-        <div className="min-w-0 space-y-8">
-          <header className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <span className="chip bg-navy text-white">{DEAL_TYPES[l.dealType]}</span>
-              <span className="chip bg-paper ring-1 ring-line">{ASSET_TYPES[l.assetType].label}</span>
-              <VerificationBadge level={l.verification.level} />
-              {isStale(l) && (
-                <span className="chip bg-warn-50 text-warn"><Clock className="size-3.5" aria-hidden /> Not refreshed in 90+ days</span>
-              )}
+
+      <nav aria-label="On this page" className="no-scrollbar sticky top-16 z-20 -mx-4 mt-6 flex items-center gap-1 overflow-x-auto border-b border-line bg-paper/95 px-4 backdrop-blur-xl sm:mx-0 sm:px-0">
+        {[
+          ["price", "Price & interest"],
+          ["overview", "Overview"],
+          ["specs", "Specifications"],
+          ["verification", "Verification"],
+          ["location", "Getting around"],
+          ...(l.faqs?.length ? [["faqs", "FAQs"]] : []),
+        ].map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="shrink-0 border-b-2 border-transparent px-3 py-3.5 text-sm font-semibold text-muted transition-colors hover:border-accent hover:text-ink">
+            {label}
+          </a>
+        ))}
+        <span className="ml-auto hidden shrink-0 pl-4 text-sm font-bold md:inline">{priceLabel(l)}</span>
+        <a href="#contact" className="btn-primary my-2 ml-3 shrink-0 py-2">Contact</a>
+      </nav>
+
+      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-14">
+          {/* Summary: status, the price as the loudest number, the place, then the three numbers an industrial buyer screens on. */}
+          <header className="min-w-0">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="chip bg-sand font-semibold text-ink">
+                  <span className="size-2 rounded-full bg-accent" aria-hidden /> {DEAL_TYPES[l.dealType]}
+                </span>
+                <span className="chip bg-sand text-ink">{ASSET_TYPES[l.assetType].label}</span>
+                <VerificationBadge level={l.verification.level} />
+                {isStale(l) && (
+                  <span className="chip bg-warn-50 text-warn"><Clock className="size-3.5" aria-hidden /> Not refreshed in 90+ days</span>
+                )}
+              </div>
+              <div className="mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+                <div className="min-w-0">
+                  {hasPrice(l) ? (
+                    <>
+                      <p className="text-4xl font-bold tracking-tight sm:text-5xl">{priceLabel(l)}</p>
+                      <h1 className="mt-3 text-xl leading-snug font-semibold sm:text-2xl">{l.title}</h1>
+                    </>
+                  ) : (
+                    <h1 className="text-3xl leading-tight sm:text-[40px]">{l.title}</h1>
+                  )}
+                  <p className="mt-1 flex items-center gap-1.5 text-ink/80">
+                    <MapPin className="size-4 shrink-0 text-muted" aria-hidden /> {placeLine(l)}
+                  </p>
+                </div>
+                <BigNumbers l={l} />
+              </div>
+
+              <a href="#contact" className="mt-6 inline-flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl bg-accent-50 px-5 py-3.5 transition-colors hover:bg-accent-50/70">
+                <span className="text-ink">
+                  {rates ? <><span className="text-muted">Works out to </span><strong>{ratesLabel(l)}</strong></> : <strong>Rates shared on request</strong>}
+                </span>
+                <span className="font-semibold text-accent-600">{rates ? "Ask for the price sheet" : "Get the latest price sheet"}</span>
+              </a>
+
+              <FactTiles l={l} clu={clu?.label} />
+
+              <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span><strong>{Math.max(0, Math.floor(daysSince(l.createdAt)))} days</strong> on Audyogh</span>
+                {proofLines(proof).map((line) => (
+                  <span key={line} className="border-l border-line-strong pl-4 font-semibold text-accent-600">{line}</span>
+                ))}
+                <span className="border-l border-line-strong pl-4 text-muted">{l.source ? `Updated ${timeAgo(l.refreshedAt)}` : `Confirmed ${timeAgo(l.refreshedAt)}`}</span>
+              </p>
             </div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{l.title}</h1>
-            <p className="flex items-center gap-1.5 text-muted">
-              <MapPin className="size-4 shrink-0" aria-hidden /> {placeLine(l)}
-            </p>
-            <p className="text-sm text-muted">
-              {l.source ? <>Carried over from Indlay · last updated {timeAgo(l.refreshedAt)}</> : <>Listed {timeAgo(l.createdAt)} · Availability confirmed {timeAgo(l.refreshedAt)}</>}
-            </p>
           </header>
 
-          <PhotoGallery photos={l.photos} type={l.assetType} title={l.title} />
 
-          <section className="card p-6">
+          <section id="price">
+            <h2 className="mb-4 text-2xl">Price &amp; interest</h2>
+            <div className="card p-6">
             <div className="flex flex-wrap items-end justify-between gap-6">
               <div>
                 <p className="label">{l.dealType === "lease" ? "Rent" : "Asking price"}</p>
-                <p className="text-3xl font-bold tracking-tight">
+                <p className="text-2xl font-bold tracking-tight">
                   {priceLabel(l)}
                   {l.price.negotiable && <span className="ml-2 align-middle text-sm font-medium text-muted">negotiable</span>}
                 </p>
@@ -187,10 +229,11 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
               <CompareToggle id={l.id} slug={l.slug} title={l.title} />
             </div>
             <ProofLine lines={proofLines(proof).slice(1)} className="mt-3" />
+            </div>
           </section>
 
-          <section>
-            <h2 className="mb-3 text-xl font-semibold">About this property</h2>
+          <section id="overview">
+            <h2 className="mb-3 text-2xl">About this property</h2>
             <p className="leading-relaxed text-ink/85">{l.summary}</p>
             {(l.developer || l.category || l.plotSizes?.length) && (
               <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
@@ -212,7 +255,9 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
             )}
           </section>
 
-          <section className="grid gap-4 md:grid-cols-2">
+          <section id="specs">
+            <h2 className="mb-4 text-2xl">Specifications</h2>
+            <div className="grid gap-4 md:grid-cols-2">
             <SpecCard title="Size & building">
               <Row k={l.parkId ? "Project size" : "Plot / area"} v={`${formatArea(l.area.value, l.area.unit)}${altArea(l) ? ` (${altArea(l)})` : ""}`} />
               {l.area.unit === "bigha" && <Row k="Note" v="Bigha size varies by state; confirm with the lister." />}
@@ -247,11 +292,6 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
                 </p>
               )}
             </SpecCard>
-            <SpecCard title="Connectivity">
-              {(
-                [["highway", "National highway"], ["airport", "Airport"], ["rail", "Railway station"], ["port", "Seaport"], ["icd", "ICD / container depot"], ["city", "City centre"]] as const
-              ).map(([k, label]) => <DistanceRow key={k} l={l} k={k} label={label} />)}
-            </SpecCard>
             {l.lease && (
               <SpecCard title="Lease terms">
                 <Row k="Tenure" v={l.lease.tenureYears ? `${l.lease.tenureYears} years` : "—"} />
@@ -261,12 +301,13 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
                 <p className="mt-2 text-xs text-muted">GST at 18% typically applies to industrial rent; input tax credit is usually available.</p>
               </SpecCard>
             )}
+            </div>
           </section>
 
-          <section className="card p-6">
+          <section id="verification" className="card p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-semibold">What Audyogh has verified</h2>
-              <Link href="/verification" className="text-sm font-semibold text-navy hover:underline">How verification works</Link>
+              <Link href="/verification" className="link text-sm">How verification works</Link>
             </div>
             <ul className="mt-4 space-y-3">
               {l.verification.checks.map((c) => (
@@ -294,17 +335,18 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
             </section>
           )}
 
-          <section>
-            <h2 className="mb-3 text-xl font-semibold">Location</h2>
-            <ListingMap className="h-80" pins={[{ id: l.id, slug: l.slug, title: l.title, price: priceLabel(l), lat: l.lat, lng: l.lng }]} />
+          <section id="location">
+            <h2 className="mb-4 text-2xl">Getting around</h2>
+            <Distances l={l} />
+            <ListingMap className="h-96" pins={[listingPin(l)]} />
             <p className="mt-2 text-xs text-muted">
               {l.approxLocation ? `Location not yet pinned: the marker shows ${l.district || l.state}, not the site. Ask for the exact location.` : "Pin shows the approximate area. The exact location is shared on enquiry."}
             </p>
           </section>
 
           {l.faqs?.length ? (
-            <section>
-              <h2 className="mb-3 text-xl font-semibold">Questions buyers ask</h2>
+            <section id="faqs">
+              <h2 className="mb-4 text-2xl">Questions buyers ask</h2>
               <div className="divide-y divide-line rounded-[var(--radius-card)] border border-line bg-paper">
                 {l.faqs.map((f) => (
                   <details key={f.q} className="group px-5 py-4">
@@ -322,9 +364,12 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
           ) : null}
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="card p-5">
-            <h2 className="mb-4 text-lg font-semibold">Talk to the lister</h2>
+        <aside id="contact" className="space-y-4 lg:sticky lg:top-32 lg:self-start">
+          <div className="card p-5 shadow-[var(--shadow-lift)]">
+            <p className="text-lg font-bold">Contact {owner?.company ?? owner?.name ?? "the lister"}</p>
+            <p className="mb-5 text-sm text-muted">
+              {[l.area.value ? formatArea(l.area.value, l.area.unit) : null, ASSET_TYPES[l.assetType].label, DEAL_TYPES[l.dealType]].filter(Boolean).join(" · ")}
+            </p>
             {l.status === "published" ? (
               <EnquiryForm listingId={l.id} refHandle={creditHandle} sourcePath={`/listings/${l.slug}`} listerName={owner?.company ?? owner?.name ?? "the lister"} />
             ) : (
@@ -340,7 +385,7 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
                 {owner.kycVerified ? <VerificationBadge level={1} /> : <VerificationBadge level={0} />}
               </div>
               {owner.handle && (
-                <Link href={`/b/${owner.handle}`} className="mt-3 inline-flex text-sm font-semibold text-navy hover:underline">
+                <Link href={`/b/${owner.handle}`} className="mt-3 inline-flex link text-sm">
                   See all listings by {owner.company ?? owner.name} →
                 </Link>
               )}
@@ -355,6 +400,10 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
 
       <Suspense fallback={null}>
         <Similar listing={l} />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <NearbyMarkets listing={l} cluster={cluster} />
       </Suspense>
     </article>
   );
@@ -372,7 +421,7 @@ async function Similar({ listing }: { listing: Listing }) {
   const proof = await getProof(similar.map((s) => s.id));
   return (
     <section className="mt-14">
-      <h2 className="mb-5 text-2xl font-bold tracking-tight">Similar properties</h2>
+      <h2 className="mb-5 text-2xl">Similar properties nearby</h2>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {similar.map((s) => (
           <ListingCard key={s.id} listing={s} proof={proofLines(proof[s.id])} />
@@ -382,18 +431,136 @@ async function Similar({ listing }: { listing: Listing }) {
   );
 }
 
+const POSSESSION = { ready: "Ready to move", under_construction: "Under construction", "3_months": "Within 3 months" } as const;
+
+/** Three screening numbers, set large: size, power and highway distance (whichever exist). */
+function BigNumbers({ l }: { l: Listing }) {
+  const nums: [string, string][] = [];
+  if (l.area.value > 0) {
+    const [n, ...unit] = formatArea(l.area.value, l.area.unit).split(" ");
+    nums.push([n, unit.join(" ")]);
+  }
+  if (l.specs.powerKva) nums.push([l.specs.powerKva.toLocaleString("en-IN"), "kVA power"]);
+  if (l.distancesKm.highway !== undefined) nums.push([String(l.distancesKm.highway), `km to ${l.distanceLabels?.highway ?? "highway"}`]);
+  else if (l.builtUpSqft) nums.push([l.builtUpSqft.toLocaleString("en-IN"), "sq ft built-up"]);
+  if (!nums.length) return null;
+  return (
+    <dl className="flex gap-8 sm:gap-10">
+      {nums.slice(0, 3).map(([v, k]) => (
+        <div key={k}>
+          <dd className="text-3xl leading-none font-bold tracking-tight sm:text-4xl">{v}</dd>
+          <dt className="mt-1.5 max-w-[9rem] text-sm text-ink/80">{k}</dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Grey icon tiles for the facts that decide fit. */
+function FactTiles({ l, clu }: { l: Listing; clu?: string }) {
+  const tiles: [typeof Building2, string][] = [
+    [Building2, `${ASSET_TYPES[l.assetType].label}${l.category ? ` · ${l.category}` : ""}`],
+    [Hammer, POSSESSION[l.specs.possession ?? "ready"]],
+  ];
+  if (l.specs.titleType) tiles.push([ScrollText, `${TITLE_TYPES[l.specs.titleType]} title`]);
+  if (clu) tiles.push([LandPlot, clu]);
+  if (l.specs.pollutionAllowed?.length) tiles.push([Factory, `Up to ${l.specs.pollutionAllowed.at(-1)} category`]);
+  if (l.developer) tiles.push([HardHat, l.developer]);
+  const alt = altArea(l);
+  if (alt) tiles.push([Ruler, alt]);
+  return (
+    <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {tiles.slice(0, 6).map(([Icon, text]) => (
+        <li key={text} className="flex items-center gap-3 rounded-xl bg-sand px-4 py-3.5 text-[15px]">
+          <Icon className="size-5 shrink-0 text-ink/70" strokeWidth={1.75} aria-hidden />
+          <span className="line-clamp-2 first-letter:uppercase">{text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const DISTANCE_META: [DistanceKey, string, typeof Building2][] = [
+  ["highway", "Highway", Route],
+  ["airport", "Airport", Plane],
+  ["rail", "Railway", TrainFront],
+  ["port", "Seaport", Ship],
+  ["icd", "Container depot", Container],
+  ["city", "City centre", Building2],
+];
+
+/** "Getting around": the industrial version of walk and transit scores, from real distances only. */
+function Distances({ l }: { l: Listing }) {
+  const rows = DISTANCE_META.filter(([k]) => l.distancesKm[k] !== undefined || l.distanceLabels?.[k]);
+  if (!rows.length) return null;
+  return (
+    <ul className="mb-6 grid gap-x-6 gap-y-5 sm:grid-cols-3">
+      {rows.map(([k, label, Icon]) => (
+        <li key={k} className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-white">
+            <Icon className="size-5" aria-hidden />
+          </span>
+          <span>
+            <span className="block text-sm font-semibold">{label}</span>
+            {l.distancesKm[k] !== undefined && <span className="block text-lg leading-tight font-bold">{l.distancesKm[k]} km</span>}
+            {l.distanceLabels?.[k] && <span className="block text-sm text-muted">{l.distanceLabels[k]}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Breadcrumb trail plus links to nearby markets, at the foot of the page. */
+async function NearbyMarkets({ listing: l, cluster }: { listing: Listing; cluster?: { slug: string; name: string } }) {
+  const all = await getPublishedListings();
+  const cities = new Map<string, number>();
+  for (const x of all) if (x.state === l.state && x.city && x.city !== l.city) cities.set(x.city, (cities.get(x.city) ?? 0) + 1);
+  const top = [...cities.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+  return (
+    <footer className="mt-16 border-t border-line pt-8">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <Link href="/search" className="link font-medium">India</Link>
+        <span aria-hidden className="text-muted">•</span>
+        <Link href={`/search?state=${encodeURIComponent(l.state)}`} className="link font-medium">{l.state}</Link>
+        {cluster && (
+          <>
+            <span aria-hidden className="text-muted">•</span>
+            <Link href={`/clusters/${cluster.slug}`} className="link font-medium">{cluster.name}</Link>
+          </>
+        )}
+        {l.city && (
+          <>
+            <span aria-hidden className="text-muted">•</span>
+            <Link href={`/search?state=${encodeURIComponent(l.state)}&q=${encodeURIComponent(l.city)}`} className="link font-medium">{l.city}</Link>
+          </>
+        )}
+        <span aria-hidden className="text-muted">•</span>
+        <span className="font-semibold">{l.title}</span>
+      </nav>
+      {top.length > 0 && (
+        <>
+          <h2 className="mt-10 mb-4 text-lg">Nearby industrial markets</h2>
+          <ul className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {top.map(([city, n]) => (
+              <li key={city}>
+                <Link href={`/search?state=${encodeURIComponent(l.state)}&q=${encodeURIComponent(city)}`} className="text-accent-600 hover:underline">
+                  {city} industrial property <span className="text-muted">({n})</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </footer>
+  );
+}
+
 /** "Khekada, Baghpat, 250101, Uttar Pradesh" without repeating parts. */
 function placeLine(l: Listing) {
   const parts = [l.address, l.city, l.district, l.state].flatMap((p) => p.split(",").map((x) => x.trim())).filter(Boolean);
   const seen = new Set<string>();
   return parts.filter((p) => !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase())).join(", ");
-}
-
-function DistanceRow({ l, k, label }: { l: Listing; k: DistanceKey; label: string }) {
-  const km = l.distancesKm[k];
-  const name = l.distanceLabels?.[k];
-  if (km === undefined && !name) return null;
-  return <Row k={label} v={[name, km !== undefined ? `${km} km` : null].filter(Boolean).join(" · ")} />;
 }
 
 /** Plain-text description: blank lines are paragraphs, "• " lines are bullets. Long text folds. */
@@ -422,7 +589,7 @@ function LongText({ text }: { text: string }) {
     <details className="group mt-4">
       <summary className="cursor-pointer list-none">
         <div className="space-y-3 leading-relaxed text-ink/85 group-open:hidden">{body(blocks.slice(0, 2))}</div>
-        <span className="mt-3 inline-block text-sm font-semibold text-navy hover:underline group-open:hidden">Read the full description</span>
+        <span className="mt-3 inline-block link text-sm group-open:hidden">Read the full description</span>
       </summary>
       <div className="space-y-3 leading-relaxed text-ink/85">{body(blocks)}</div>
     </details>

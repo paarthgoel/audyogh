@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
 export default function AdminPage() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 lg:px-8">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-ink/5" />}>
         <Admin />
       </Suspense>

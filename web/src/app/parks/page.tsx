@@ -14,9 +14,10 @@ export const metadata: Metadata = {
 
 export default function ParksPage({ searchParams }: PageProps<"/parks">) {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight">Industrial parks</h1>
-      <p className="mt-2 max-w-2xl text-muted">Parks with ready infrastructure (power, roads, effluent treatment) and the plots and sheds available inside them.</p>
+    <div className="container-x py-12">
+      <p className="eyebrow">Directory</p>
+      <h1 className="mt-2 text-3xl font-semibold md:text-5xl">Industrial parks in India</h1>
+      <p className="mt-3 max-w-2xl text-lg text-muted">Parks with ready infrastructure (power, roads, effluent treatment) and the plots and sheds available inside them.</p>
       <Suspense fallback={<div className="mt-8 h-64 animate-pulse rounded-2xl bg-ink/5" />}>
         <ParkGrid searchParams={searchParams} />
       </Suspense>
@@ -51,39 +52,41 @@ async function ParkGrid({ searchParams }: { searchParams: PageProps<"/parks">["s
 
   return (
     <>
-      <nav aria-label="Filter by state" className="mt-6 flex flex-wrap gap-2">
-        <Link href={href()} aria-current={!state ? "page" : undefined} className={`chip ${!state ? "bg-navy text-white" : "bg-paper ring-1 ring-line hover:ring-navy/40"}`}>
+      <nav aria-label="Filter by state" className="no-scrollbar -mx-4 mt-8 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <Link href={href()} aria-current={!state ? "page" : undefined} className={`pill shrink-0 ${!state ? "pill-on" : ""}`}>
           All India · {parks.length.toLocaleString("en-IN")}
         </Link>
         {states.map(([s, n]) => (
-          <Link key={s} href={href(s)} aria-current={state === s ? "page" : undefined} className={`chip ${state === s ? "bg-navy text-white" : "bg-paper ring-1 ring-line hover:ring-navy/40"}`}>
+          <Link key={s} href={href(s)} aria-current={state === s ? "page" : undefined} className={`pill shrink-0 ${state === s ? "pill-on" : ""}`}>
             {s} · {n}
           </Link>
         ))}
       </nav>
 
-      <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-10 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {items.map((p) => {
           const n = units.get(p.id) ?? 0;
           const cluster = clusterBySlug(p.clusterSlug);
           return (
-            <Link key={p.id} href={`/parks/${p.slug}`} className="card flex flex-col overflow-hidden hover:border-navy/40">
-              <PropertyCover photos={p.photos} type="park_plot" title={p.name} className="aspect-[16/9]" sizes="(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw" />
-              <div className="flex flex-1 flex-col gap-3 p-5">
+            <Link key={p.id} href={`/parks/${p.slug}`} className="group flex flex-col">
+              <div className="overflow-hidden rounded-[var(--radius-card)]">
+                <PropertyCover photos={p.photos} type="park_plot" title={p.name} className="aspect-[4/3] transition-transform duration-500 group-hover:scale-[1.03]" sizes="(min-width: 1280px) 320px, (min-width: 640px) 50vw, 100vw" />
+              </div>
+              <div className="flex flex-1 flex-col gap-2 px-0.5 pt-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  <p className="text-xs font-medium text-muted">
                     {[cluster?.name ?? p.city, p.state].filter(Boolean).join(" · ")}
                   </p>
-                  <h2 className="mt-1 line-clamp-2 text-lg font-semibold leading-snug">{p.name}</h2>
+                  <h2 className="mt-0.5 line-clamp-2 font-semibold leading-snug group-hover:underline">{p.name}</h2>
                 </div>
-                <p className="line-clamp-3 text-sm text-muted">{p.description}</p>
+                <p className="line-clamp-2 text-sm text-muted">{p.description}</p>
                 <p className="text-sm">
                   <span className="text-muted">{p.parkTypes.join(", ")}</span>
                   {p.totalAcres ? <span className="text-muted"> · {p.totalAcres.toLocaleString("en-IN")} acres</span> : null}
                 </p>
                 <div className="mt-auto flex items-center justify-between gap-3 pt-1">
                   <PollutionChips allowed={p.pollutionAllowed} />
-                  <span className="shrink-0 text-sm font-semibold text-navy">{n ? `${n} available →` : "View park →"}</span>
+                  <span className="shrink-0 text-sm font-semibold text-ink">{n ? `${n} available →` : "View park →"}</span>
                 </div>
               </div>
             </Link>

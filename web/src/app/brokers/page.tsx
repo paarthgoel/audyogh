@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function BrokersPage() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-12 sm:px-6 lg:px-8">
       <section className="grid gap-10 lg:grid-cols-2">
         <div>
           <p className="eyebrow">For brokers</p>

@@ -185,7 +185,7 @@ export function ListingForm() {
           </button>
           {step < STEPS.length - 1 ? (
             // Distinct keys: otherwise React reuses the element and the click that reveals Submit also submits.
-            <button key="next" type="button" className="btn-dark" onClick={() => setStep((s) => s + 1)}>Continue</button>
+            <button key="next" type="button" className="btn-primary" onClick={() => setStep((s) => s + 1)}>Continue</button>
           ) : (
             <button key="submit" type="submit" className="btn-primary" disabled={pending}>{pending ? "Submitting…" : "Submit for review"}</button>
           )}

@@ -34,25 +34,48 @@ export function PhotoGallery({ photos, type, title }: { photos?: string[]; type:
   if (!photos?.length) {
     return (
       <div>
-        <AssetVisual type={type} className="aspect-[16/7] rounded-[var(--radius-card)]" label={`Placeholder for ${title}`} />
+        <AssetVisual type={type} className="aspect-[21/9] rounded-[var(--radius-card)]" label={`Placeholder for ${title}`} />
         <p className="mt-2 text-xs text-muted">Photos are added after Audyogh&apos;s site visit. Request a site visit to see it in person.</p>
       </div>
     );
   }
   const [cover, ...rest] = photos;
+  const side = rest.slice(0, 4);
+  // 1 photo: wide banner. 2–5: mosaic with the cover on the left (Crexi / Airbnb pattern).
   return (
-    <div className="grid gap-2 sm:grid-cols-4 sm:grid-rows-2">
-      <a href={cover} target="_blank" rel="noopener" className={`relative block overflow-hidden rounded-[var(--radius-card)] bg-ink/5 ${rest.length ? "aspect-[16/10] sm:col-span-3 sm:row-span-2 sm:aspect-auto sm:min-h-80" : "aspect-[16/7] sm:col-span-4 sm:row-span-2"}`}>
-        <Image src={cover} alt={`Photo of ${title}`} fill priority sizes="(min-width: 1024px) 700px, 100vw" className="object-cover" />
-      </a>
-      {rest.slice(0, 2).map((src, i) => (
-        <a key={src} href={src} target="_blank" rel="noopener" className="relative hidden aspect-[4/3] overflow-hidden rounded-xl bg-ink/5 sm:block">
-          <Image src={src} alt={`Photo ${i + 2} of ${title}`} fill sizes="240px" className="object-cover" />
-          {i === 1 && rest.length > 2 && (
-            <span className="absolute inset-0 grid place-items-center bg-ink/55 text-sm font-semibold text-white">+{rest.length - 2} more</span>
-          )}
-        </a>
-      ))}
+    <div className="relative">
+      <div className={`grid h-[300px] gap-2 overflow-hidden rounded-[var(--radius-card)] sm:h-[440px] ${side.length ? "sm:grid-cols-4 sm:grid-rows-2" : ""}`}>
+        <Tile src={cover} alt={`Photo of ${title}`} priority className={side.length ? "sm:col-span-2 sm:row-span-2" : ""} sizes={side.length ? "(min-width: 640px) 50vw, 100vw" : "100vw"} />
+        {side.map((src, i) => (
+          <Tile
+            key={src}
+            src={src}
+            alt={`Photo ${i + 2} of ${title}`}
+            sizes="25vw"
+            className={`hidden sm:block ${side.length === 1 ? "sm:col-span-2 sm:row-span-2" : side.length === 2 ? "sm:col-span-2" : side.length === 3 && i === 0 ? "sm:col-span-2" : ""}`}
+          />
+        ))}
+      </div>
+      {photos.length > 1 && (
+        <details className="group">
+          <summary className="btn-ghost absolute right-4 bottom-4 cursor-pointer bg-paper/95 shadow-md backdrop-blur group-open:hidden">
+            Show all {photos.length} photos
+          </summary>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {photos.map((src, i) => (
+              <Tile key={src} src={src} alt={`Photo ${i + 1} of ${title}`} sizes="(min-width: 640px) 50vw, 100vw" className="aspect-[4/3] rounded-xl" />
+            ))}
+          </div>
+        </details>
+      )}
     </div>
+  );
+}
+
+function Tile({ src, alt, className = "", sizes, priority = false }: { src: string; alt: string; className?: string; sizes: string; priority?: boolean }) {
+  return (
+    <a href={src} target="_blank" rel="noopener" className={`group/tile relative block min-h-0 overflow-hidden bg-sand ${className}`}>
+      <Image src={src} alt={alt} fill priority={priority} sizes={sizes} className="object-cover transition-transform duration-500 group-hover/tile:scale-[1.03]" />
+    </a>
   );
 }

@@ -1,67 +1,84 @@
 import Link from "next/link";
-import { MapPin, Zap } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 import { ASSET_TYPES, DEAL_TYPES, POSTED_BY } from "@/lib/constants";
-import { altArea, formatArea, priceLabel } from "@/lib/format";
+import { daysSince, formatArea, hasPrice, priceLabel } from "@/lib/format";
 import type { Listing } from "@/lib/types";
-import { PropertyCover } from "./property-photos";
-import { ProofLine, VerificationBadge } from "./badges";
 import { CompareToggle } from "./compare";
+import { PropertyCover } from "./property-photos";
+import { SaveButton } from "./saved";
 
-export function ListingCard({ listing: l, proof = [], refHandle }: { listing: Listing; proof?: string[]; refHandle?: string }) {
+/**
+ * Result card. One status badge on the photo, the price as the loudest thing, then a pipe-separated
+ * fact line ("10 acre | 800 kVA | Park plot for sale"), the address, and a small line naming the source.
+ */
+export function ListingCard({ listing: l, proof = [], refHandle, priority = false }: { listing: Listing; proof?: string[]; refHandle?: string; priority?: boolean }) {
   const href = `/listings/${l.slug}${refHandle ? `?ref=${refHandle}` : ""}`;
-  const alt = altArea(l);
+  const place = [...new Set([l.city, l.district, l.state].filter(Boolean))].join(", ");
+  const badge = statusBadge(l, proof[0]);
+  const facts = [
+    l.area.value > 0 ? formatArea(l.area.value, l.area.unit) : null,
+    l.specs.powerKva ? `${l.specs.powerKva.toLocaleString("en-IN")} kVA` : null,
+    `${ASSET_TYPES[l.assetType].label} ${DEAL_LABEL[l.dealType] ?? `· ${DEAL_TYPES[l.dealType]}`}`,
+  ].filter(Boolean) as string[];
+
   return (
-    <article className="card group relative flex flex-col overflow-hidden transition-shadow hover:shadow-lg">
-      <div className="relative">
-        <PropertyCover photos={l.photos} type={l.assetType} title={l.title} className="aspect-[16/9]" />
-        <div className="absolute left-3 top-3 flex gap-1.5">
-          <span className="chip bg-paper/95 text-ink">{DEAL_TYPES[l.dealType]}</span>
-          <span className="chip bg-paper/95 text-ink">{ASSET_TYPES[l.assetType].label}</span>
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] bg-paper shadow-[var(--shadow-card)] ring-1 ring-line transition-shadow hover:shadow-[var(--shadow-lift)]">
+      <div className="relative overflow-hidden bg-sand">
+        <PropertyCover
+          photos={l.photos}
+          type={l.assetType}
+          title={l.title}
+          priority={priority}
+          className="aspect-[16/10] transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+        />
+        {badge && (
+          <span className={`absolute top-3 left-3 chip font-semibold shadow-sm ${badge.tone}`}>
+            {badge.icon && <BadgeCheck className="size-3.5" aria-hidden />}
+            {badge.text}
+          </span>
+        )}
+        <div className="absolute top-2.5 right-2.5 z-10">
+          <SaveButton item={{ id: l.id, slug: l.slug, title: l.title }} />
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-lg font-bold tracking-tight text-ink">
-            {priceLabel(l)}
-            {l.price.negotiable && <span className="ml-1.5 text-xs font-medium text-muted">negotiable</span>}
-          </p>
-          <VerificationBadge level={l.verification.level} compact />
-        </div>
-        <h3 className="line-clamp-2 font-semibold leading-snug text-ink">
-          <Link href={href} className="after:absolute after:inset-0">
-            {l.title}
-          </Link>
-        </h3>
-        <p className="flex items-center gap-1 text-sm text-muted">
-          <MapPin className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{[...new Set([l.city, l.district, l.state].filter(Boolean))].join(", ")}</span>
-        </p>
-        <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <div>
-            <dt className="sr-only">Area</dt>
-            <dd className="font-medium">
-              {formatArea(l.area.value, l.area.unit)}
-              {alt && <span className="text-muted"> · {alt}</span>}
-            </dd>
-          </div>
-          {l.specs.powerKva ? (
-            <div className="flex items-center gap-1">
-              <dt className="sr-only">Power</dt>
-              <Zap className="size-3.5 text-accent" aria-hidden />
-              <dd>{l.specs.powerKva.toLocaleString("en-IN")} kVA</dd>
-            </div>
-          ) : null}
-        </dl>
-        <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-          <div className="space-y-1">
-            <ProofLine lines={proof.slice(0, 1)} />
-            <p className="text-xs text-muted">By {POSTED_BY[l.postedBy].toLowerCase()}</p>
-          </div>
-          <div className="relative z-10">
+
+      <div className="flex flex-1 flex-col px-4 pt-3 pb-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <p className={`text-[22px] leading-tight font-bold tracking-tight ${hasPrice(l) ? "text-ink" : "text-ink/75"}`}>{priceLabel(l)}</p>
+          <div className="relative z-10 -mr-1 shrink-0">
             <CompareToggle id={l.id} slug={l.slug} title={l.title} />
           </div>
         </div>
+        <p className="mt-1 truncate text-[15px] text-ink">
+          {facts.map((f, i) => (
+            <span key={f} className={i < facts.length - 1 ? "font-semibold" : ""}>
+              {i > 0 && <span className="mx-1.5 font-normal text-line-strong" aria-hidden>|</span>}
+              {f}
+            </span>
+          ))}
+        </p>
+        <h3 className="mt-1.5 line-clamp-1 text-[15px] font-normal text-ink">
+          <Link href={href} className="after:absolute after:inset-0 after:z-0 focus:outline-none">
+            {l.title}
+            {place && <span className="text-muted">, {place}</span>}
+          </Link>
+        </h3>
+        <p className="mt-auto truncate pt-2 text-[11px] font-medium tracking-wide text-muted uppercase">
+          {l.developer ?? `Posted by ${POSTED_BY[l.postedBy].toLowerCase()}`}
+        </p>
       </div>
     </article>
   );
+}
+
+const DEAL_LABEL: Partial<Record<Listing["dealType"], string>> = { sale: "for sale", lease: "for lease" };
+
+/** One badge, most useful first: real interest, then newness, verification, freshness. */
+function statusBadge(l: Listing, proof?: string): { text: string; tone: string; icon?: boolean } | null {
+  if (proof) return { text: proof, tone: "bg-accent text-white" };
+  if (daysSince(l.createdAt) < 14) return { text: "New", tone: "bg-accent text-white" };
+  if (l.verification.level > 0) return { text: "Verified", tone: "bg-paper text-ok", icon: true };
+  const d = Math.floor(daysSince(l.refreshedAt));
+  if (d < 30) return { text: d < 1 ? "Updated today" : `Updated ${d} ${d === 1 ? "day" : "days"} ago`, tone: "bg-paper text-ink" };
+  return null;
 }

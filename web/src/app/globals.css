@@ -1,37 +1,75 @@
 @import "tailwindcss";
 
+/*
+ * Audyogh design tokens.
+ * Photo-first, white canvas, near-black ink for text and safety orange as the one action colour:
+ * every primary button, active filter and link uses it, so users learn "orange = do something".
+ * Token names are kept stable (navy, sand, paper…) so every page picks up the theme.
+ */
 @theme {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --color-ink: #0e1b24;
-  --color-navy: #0b3b52;
-  --color-navy-600: #12506e;
-  --color-navy-50: #eaf2f6;
-  --color-accent: #e85d27;
-  --color-accent-600: #cc4b18;
-  --color-accent-50: #fdf0ea;
-  --color-sand: #f7f5f0;
+  --color-ink: #0b0f14;
+  --color-ink-2: #1c232c;
+  --color-navy: #111821;
+  --color-navy-600: #262f3a;
+  --color-navy-50: #f1f2f4;
+  --color-accent: #f2581f;
+  --color-accent-600: #d94612;
+  --color-accent-50: #fff1ea;
+  --color-sand: #f6f6f3;
   --color-paper: #ffffff;
-  --color-line: #e6e2d9;
-  --color-muted: #5d6770;
-  --color-ok: #0f7a50;
-  --color-ok-50: #e7f5ee;
-  --color-warn: #a15c00;
-  --color-warn-50: #fff4e0;
+  --color-line: #e7e7e3;
+  --color-line-strong: #d3d4cf;
+  --color-muted: #5f6873;
+  --color-ok: #0c7a4d;
+  --color-ok-50: #e6f5ee;
+  --color-warn: #9a5800;
+  --color-warn-50: #fff4df;
 
-  --radius-card: 14px;
-  --shadow-card: 0 1px 2px rgb(14 27 36 / 0.05), 0 4px 16px -6px rgb(14 27 36 / 0.08);
+  --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(11 15 20 / 0.04), 0 2px 8px -2px rgb(11 15 20 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(11 15 20 / 0.04), 0 16px 32px -12px rgb(11 15 20 / 0.18);
+  --shadow-pop: 0 4px 12px rgb(11 15 20 / 0.08), 0 24px 48px -16px rgb(11 15 20 / 0.28);
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 html {
   color-scheme: light;
+  scroll-padding-top: 8rem;
 }
 
 body {
-  background: var(--color-sand);
+  background: var(--color-paper);
   color: var(--color-ink);
   font-feature-settings: "ss01", "cv11";
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+}
+
+/* Unlayered on purpose: headings are always heavy, whatever weight utility a page sets. */
+h1,
+h2 {
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 :focus-visible {
@@ -39,44 +77,109 @@ body {
   outline-offset: 2px;
 }
 
-@utility btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+::selection {
+  background: var(--color-accent-50);
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
+}
+
+@utility container-x {
+  @apply mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+}
 
 @utility btn-primary {
-    @apply btn bg-accent text-white hover:bg-accent-600;
-  }
+  @apply btn bg-accent text-white shadow-[0_1px_0_rgb(255_255_255/0.2)_inset] hover:bg-accent-600;
+}
 
 @utility btn-dark {
-    @apply btn bg-navy text-white hover:bg-navy-600;
-  }
+  @apply btn bg-ink text-white hover:bg-ink-2;
+}
+
+@utility link {
+  @apply font-semibold text-accent-600 underline-offset-4 hover:underline;
+}
 
 @utility btn-ghost {
-    @apply btn border border-line bg-paper text-ink hover:border-ink/30;
-  }
+  @apply btn border border-line-strong bg-paper text-ink hover:border-ink/40 hover:bg-sand;
+}
+
+@utility btn-quiet {
+  @apply btn px-3 text-ink/80 hover:bg-ink/5 hover:text-ink;
+}
 
 @utility card {
-    @apply rounded-[var(--radius-card)] border border-line bg-paper shadow-[var(--shadow-card)];
-  }
+  @apply rounded-[var(--radius-card)] border border-line bg-paper shadow-[var(--shadow-card)];
+}
 
 @utility field {
-    @apply w-full rounded-lg border border-line bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15;
-  }
+  @apply w-full rounded-xl border border-line-strong bg-paper px-3.5 py-2.5 text-sm text-ink transition-shadow placeholder:text-muted/70 hover:border-ink/30 focus:border-ink focus:ring-4 focus:ring-ink/8 focus:outline-none;
+}
 
 @utility label {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted;
-  }
+  @apply mb-1.5 block text-[13px] font-medium text-ink/80;
+}
 
 @utility chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium;
-  }
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium;
+}
 
 @utility eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.14em] text-accent;
-  }
+  @apply text-xs font-semibold tracking-[0.12em] text-accent uppercase;
+}
 
-/* Leaflet container should not overlap sticky headers */
+@utility pill {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-paper px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-ink/40;
+}
+
+@utility pill-on {
+  @apply border-accent bg-accent-50 text-accent-600 ring-1 ring-accent hover:border-accent;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Popovers built on <details>: hide the default marker. */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Leaflet sits under sticky headers and uses the site font. */
 .leaflet-container {
   z-index: 0;
   font-family: inherit;
+  background: #eef0ed;
+}
+.leaflet-tile-pane {
+  filter: saturate(0.55) contrast(0.95) brightness(1.03);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: var(--shadow-pop);
+}
+.leaflet-popup-content {
+  margin: 0;
+  width: 240px !important;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: #fff;
+  z-index: 2;
 }

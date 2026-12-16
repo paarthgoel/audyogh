@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Dashboard", robots: { index: false }
 
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 lg:px-8">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-ink/5" />}>
         <Dashboard searchParams={searchParams} />
       </Suspense>

@@ -20,7 +20,7 @@ export function LoginForm({ next }: { next?: string }) {
         <FieldError errors={state.errors?.password} />
       </div>
       {state.message && <p className="text-sm font-medium text-red-700" role="alert">{state.message}</p>}
-      <button className="btn-dark w-full" disabled={pending}>{pending ? "Logging in…" : "Log in"}</button>
+      <button className="btn-primary w-full" disabled={pending}>{pending ? "Logging in…" : "Log in"}</button>
     </form>
   );
 }

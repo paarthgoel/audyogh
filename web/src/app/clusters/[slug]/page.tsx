@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { listingPin } from "@/lib/pins";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ASSET_TYPES, CLUSTERS, clusterBySlug } from "@/lib/constants";
-import { inr, normalisedRates, priceLabel } from "@/lib/format";
+import { inr, normalisedRates } from "@/lib/format";
 import { getProof, getPublishedListings, proofLines } from "@/lib/store";
 import { ListingCard } from "@/components/listing-card";
 import { filterListings } from "@/lib/search";
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/clusters/[slug]">
 
 export default function ClusterPage({ params }: PageProps<"/clusters/[slug]">) {
   return (
-    <Suspense fallback={<div className="mx-auto h-96 max-w-7xl animate-pulse px-6 py-10"><div className="h-full rounded-2xl bg-ink/5" /></div>}>
+    <Suspense fallback={<div className="mx-auto h-96 max-w-[1320px] animate-pulse px-6 py-10"><div className="h-full rounded-2xl bg-ink/5" /></div>}>
       <Cluster params={params} />
     </Suspense>
   );
@@ -52,7 +53,7 @@ async function Cluster({ params }: { params: PageProps<"/clusters/[slug]">["para
   const landMedian = median(landRates);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-10 sm:px-6 lg:px-8">
       <p className="eyebrow">{c.state}</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight">Industrial property in {c.name}</h1>
       <p className="mt-3 max-w-3xl text-lg text-muted">{c.blurb}</p>
@@ -91,7 +92,7 @@ async function Cluster({ params }: { params: PageProps<"/clusters/[slug]">["para
               <Link href={`/search?cluster=${c.slug}`} className="btn-ghost">See all {listings.length} properties in {c.name}</Link>
             </p>
           )}
-          <ListingMap className="mt-10 h-96" pins={listings.map((l) => ({ id: l.id, slug: l.slug, title: l.title, price: priceLabel(l), lat: l.lat, lng: l.lng }))} />
+          <ListingMap className="mt-10 h-96" pins={listings.map(listingPin)} />
         </>
       )}
 

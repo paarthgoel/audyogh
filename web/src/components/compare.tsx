@@ -1,67 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { createLocalList, type ListItem } from "@/lib/local-list";
 import { Check, Plus, X } from "lucide-react";
 
-export interface CompareItem {
-  id: string;
-  slug: string;
-  title: string;
-}
+export type CompareItem = ListItem;
 
-const KEY = "audyogh:compare";
-const MAX = 4;
-const listeners = new Set<() => void>();
-let cache: CompareItem[] | null = null;
-const EMPTY: CompareItem[] = [];
-
-function read(): CompareItem[] {
-  if (cache) return cache;
-  try {
-    cache = JSON.parse(localStorage.getItem(KEY) ?? "[]") as CompareItem[];
-  } catch {
-    cache = [];
-  }
-  return cache;
-}
-
-function write(items: CompareItem[]) {
-  cache = items;
-  localStorage.setItem(KEY, JSON.stringify(items));
-  listeners.forEach((l) => l());
-}
-
-function subscribe(cb: () => void) {
-  listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
-      cache = null;
-      cb();
-    }
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-export function useCompare() {
-  const items = useSyncExternalStore(subscribe, read, () => EMPTY);
-  return {
-    items,
-    has: (id: string) => items.some((i) => i.id === id),
-    toggle: (item: CompareItem) => {
-      const cur = read();
-      if (cur.some((i) => i.id === item.id)) write(cur.filter((i) => i.id !== item.id));
-      else if (cur.length < MAX) write([...cur, item]);
-    },
-    remove: (id: string) => write(read().filter((i) => i.id !== id)),
-    clear: () => write([]),
-    full: items.length >= MAX,
-  };
-}
+/** Up to 4 properties, kept in the browser. */
+export const useCompare = createLocalList("audyogh:compare", 4);
 
 export function CompareToggle(item: CompareItem) {
   const { has, toggle, full } = useCompare();
@@ -73,7 +19,7 @@ export function CompareToggle(item: CompareItem) {
       disabled={!on && full}
       aria-pressed={on}
       title={!on && full ? "You can compare up to 4 properties" : undefined}
-      className={`chip border transition-colors ${on ? "border-navy bg-navy text-white" : "border-line bg-paper text-ink hover:border-ink/30"} disabled:opacity-50`}
+      className={`chip border py-1.5 transition-colors ${on ? "border-ink bg-ink text-white" : "border-line-strong bg-paper text-ink hover:border-ink/40"} disabled:opacity-50`}
     >
       {on ? <Check className="size-3.5" aria-hidden /> : <Plus className="size-3.5" aria-hidden />}
       Compare
