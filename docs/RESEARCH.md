@@ -2,7 +2,7 @@
 
 Researched 17 Dec 2026. The source list is at the end. Items marked *[unverified]* could not be confirmed from a primary page. Consultant figures differ in scope and should not be compared directly.
 
-## Indlay: the reference product
+## v1 (our previous brand): the reference product
 
 - **Positioning:** "location intelligence layer for industrial real estate", broker-free.
   - Powered by Infraplus Consulting & EnvMart.
@@ -15,10 +15,10 @@ Researched 17 Dec 2026. The source list is at the end. Items marked *[unverified
 - **Listing pages:**
   - *Strengths:* pollution category, ownership, area, developer, distances to airport/highway/ICD, and a 5–100 km radius search.
   - *Gaps:* no price, no ₹/acre, no CLU or approval status, no power or water data, and no documents. Many tabs are empty. Area data is wrong on some listings (e.g. land shown as "8 sqm").
-- **Leads:** every CTA routes to Indlay's own team. Options are a requirement form, a toll-free number and WhatsApp. Listing is free after login.
+- **Leads:** every CTA routes to the v1 team. Options are a requirement form, a toll-free number and WhatsApp. Listing is free after login.
 - **Revenue:** not published. It appears to rely on advisory work: research, due diligence, approvals and CLU, EPC, design, operations *[inferred]*.
 
-**What to beat Indlay on:**
+**What to beat v1 on:**
 - Opaque pricing
 - "Verified" claims with no evidence behind them
 - Thin or empty listing data
@@ -91,7 +91,7 @@ Researched 17 Dec 2026. The source list is at the end. Items marked *[unverified
 
 ## Sources
 
-- **Indlay:** indlay.com home, /about-us, /services, /properties, /ramprastha-industrial-park-baghpat, /sitemap.xml
+- **v1:** home, /about-us, /services, /properties, /ramprastha-industrial-park-baghpat, /sitemap.xml
 - **13SQFT:** 13sqft.com; Entrepreneur India (funding)
 - **IILB:** investindia.gov.in (IILB GIS blogs); PIB PRID 1734169
 - **IDCs:** MIDC land-allotment guidelines and MahaTenders 2025 notice; MIDC vacant-plots list; MPIDC 2025 EOI

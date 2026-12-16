@@ -23,7 +23,7 @@ export function SiteFooter() {
           <div className="space-y-4">
             <Logo light />
             <p className="max-w-xs text-sm leading-relaxed">
-              Industrial land, sheds, warehouses and park plots across India, with the specs plant heads ask about and verification you can see. Formerly Indlay.
+              Industrial land, sheds, warehouses and park plots across India, with the specs plant heads ask about and verification you can see.
             </p>
           </div>
           <FooterCol title="Property types" links={Object.entries(ASSET_TYPES).map(([k, v]) => ({ href: `/search?asset=${k}`, label: v.plural }))} />

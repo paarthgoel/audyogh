@@ -8,7 +8,7 @@ People in India looking for industrial land, sheds, warehouses or space in an in
 
 - The supply is spread across state IDC portals, horizontal property portals, IndiaMART-style directories, WhatsApp groups and local brokers.
 - Listings rarely show price, title or CLU status, power availability, or whether the asset still exists.
-- Indlay, the closest product, has the right data model. But it hides prices, its "verified" claims have no evidence behind them, it routes every lead to its own team, and it offers sellers no tools.
+- Our v1 site, the closest product, has the right data model. But it hides prices, its "verified" claims have no evidence behind them, it routes every lead to its own team, and it offers sellers no tools.
 
 ## 2. Positioning
 

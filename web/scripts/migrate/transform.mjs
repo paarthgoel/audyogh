@@ -1,26 +1,38 @@
 #!/usr/bin/env node
 /**
- * Turn the raw Indlay export into Audyogh parks and listings. India only, for now.
+ * Turn the raw v1 export into Audyogh parks and listings. India only, for now.
  *
- *   node scripts/indlay/transform.mjs
+ *   LEGACY_BRAND=<old brand name> node scripts/migrate/transform.mjs
  *
- * Input:  .data/indlay-raw.json (from fetch.mjs), data/indlay-images.json (from images.mjs, optional)
- * Output: data/indlay-import.json  { importedAt, users, parks, listings }
+ * Input:  .data/legacy-raw.json (from fetch.mjs), data/legacy-images.json (from images.mjs, optional)
+ * Output: data/legacy-import.json  { importedAt, users, parks, listings }
  *
  * Migration rules (see docs/PRD.md):
  *  - Every imported listing starts Unverified (level 0) and with zero interest or views. Nothing is invented.
- *  - Indlay's prices were placeholders (the same ₹1–5 Cr range on 1,000-acre parks), so every price is "on request".
+ *  - v1 prices were placeholders (the same ₹1–5 Cr range on 1,000-acre parks), so every price is "on request".
  *  - Sizes that are missing or implausible become "size on request" (area 0).
  *  - Missing coordinates fall back to the average of other projects in the same city or state, flagged approxLocation.
  *  - Vendor names and emails from the old admin are not imported.
+ *  - The old brand name never reaches Audyogh: in text it becomes "Audyogh"; as a developer name it is dropped.
+ *    LEGACY_BRAND supplies the name so it isn't written into this repo.
  */
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
-const RAW = path.join(ROOT, ".data", "indlay-raw.json");
-const IMAGES = path.join(ROOT, "data", "indlay-images.json");
-const OUT = path.join(ROOT, "data", "indlay-import.json");
+const RAW = path.join(ROOT, ".data", "legacy-raw.json");
+const IMAGES = path.join(ROOT, "data", "legacy-images.json");
+const OUT = path.join(ROOT, "data", "legacy-import.json");
+
+const LEGACY_BRAND = process.env.LEGACY_BRAND?.trim();
+if (!LEGACY_BRAND) throw new Error("Set LEGACY_BRAND to the old brand name so it can be scrubbed from imported text.");
+const esc = LEGACY_BRAND.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const BRAND_COMPANY = new RegExp(`^\\s*${esc}(\\s+(pvt\\.?|private))?(\\s+(ltd\\.?|limited))?\\s*$`, "i");
+const BRAND_WORD = new RegExp(`\\b${esc}(\\.com)?\\b`, "gi");
+/** "Through <old brand>, buyers get…" → "Through Audyogh, buyers get…". */
+const rebrand = (s) => s.replace(BRAND_WORD, (m) => (m === m.toUpperCase() ? "AUDYOGH" : "Audyogh"));
+/** A developer name that is just the old brand is not a developer: drop it. */
+const developerName = (raw) => (BRAND_COMPANY.test(String(raw ?? "")) ? "" : clean(raw));
 
 const OWNER_ID = "u_audyogh_desk";
 const MAX_FAQS = 8;
@@ -86,7 +98,7 @@ const users = [
     role: "lister",
     listerType: "broker",
     company: "Audyogh",
-    bio: "Projects carried over from Indlay, Audyogh's previous brand. Our advisory team connects you with the developer.",
+    bio: "Projects curated by the Audyogh advisory team. We connect you with the developer and share current rates on request.",
     kycVerified: true,
     since: "2023-01-01T00:00:00.000Z",
   },
@@ -143,14 +155,14 @@ for (const r of records) {
   const parkId = isPrimary ? `p_ind_${p.ProjectID}` : undefined;
   const city = clean(p.LocationName) || clean(p.CityName);
   const district = clean(p.CityName) || city;
-  const source = { system: "indlay", id: p.ProjectID, url: r.url };
+  const source = { system: "legacy", id: p.ProjectID };
 
   if (isPrimary) {
     parks.push({
       id: parkId,
       slug,
       name: title,
-      developer: clean(p.DeveloperName) || "Developer on request",
+      developer: developerName(p.DeveloperName) || "Developer on request",
       ownership,
       clusterSlug: cluster,
       city: district,
@@ -201,7 +213,7 @@ for (const r of records) {
     distanceLabels,
     highlights: coreInfra.slice(0, 8),
     plotSizes: uniq(r.projectPlots.map((x) => clean(x.PlotTitle))),
-    developer: clean(p.DeveloperName) || undefined,
+    developer: developerName(p.DeveloperName) || undefined,
     category: category || undefined,
     rera: clean(p.ProjectRERANo) || undefined,
     faqs: r.projectFAQs
@@ -236,7 +248,7 @@ console.log(`→ ${OUT} (${(fs.statSync(OUT).size / 1e6).toFixed(1)} MB)`);
 
 // ---------- helpers ----------
 function clean(s) {
-  return String(s ?? "").replace(/\s+/g, " ").trim();
+  return rebrand(String(s ?? "").replace(/\s+/g, " ").trim());
 }
 function uniq(a) {
   return [...new Set(a.filter(Boolean))];
@@ -303,7 +315,7 @@ function toAcres(a) {
 }
 
 function pollutionAllowed(s) {
-  // Indlay stored the highest CPCB category a project permits; lower categories are allowed too.
+  // v1 stored the highest CPCB category a project permits; lower categories are allowed too.
   const order = ["white", "green", "orange", "red"];
   const i = order.indexOf(clean(s).toLowerCase());
   return i >= 0 ? order.slice(0, i + 1) : undefined;
@@ -345,6 +357,7 @@ function htmlToText(html) {
     .replace(/[ \t ]+/g, " ")
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
+    .replace(BRAND_WORD, (m) => (m === m.toUpperCase() ? "AUDYOGH" : "Audyogh"))
     .trim();
 }
 function decode(s) {

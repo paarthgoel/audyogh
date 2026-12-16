@@ -9,9 +9,9 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
     formats: ["image/avif", "image/webp"],
   },
-  // Migrated Indlay projects are read from disk at runtime (src/lib/initial-data.ts).
+  // Migrated v1 projects are read from disk at runtime (src/lib/initial-data.ts).
   outputFileTracingIncludes: {
-    "/**": ["./data/indlay-import.json"],
+    "/**": ["./data/legacy-import.json"],
   },
   turbopack: {
     rules: {

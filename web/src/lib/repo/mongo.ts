@@ -63,15 +63,17 @@ async function ensureSetup(db: Db) {
 }
 
 /**
- * Insert migrated Indlay records the database doesn't have yet. Insert-only ($setOnInsert),
+ * Insert migrated v1 records the database doesn't have yet. Insert-only ($setOnInsert),
  * so edits made in Audyogh (verification, status, photos) are never overwritten by a re-run.
+ * One exception: records still carrying the pre-rebrand source tag get their imported content
+ * (photo paths, text, developer) refreshed once, so the old brand name leaves the database too.
  * A meta document records which export was applied, so warm starts skip the work.
  */
 async function syncImport(db: Db) {
   const data = importedData();
   if (!data.importedAt || !data.listings.length) return;
   const meta = db.collection<{ _id: string; importedAt: string }>("meta");
-  if ((await meta.findOne({ _id: "indlay-import" }))?.importedAt === data.importedAt) return;
+  if ((await meta.findOne({ _id: "legacy-import" }))?.importedAt === data.importedAt) return;
   const upsert = <T extends { id: string }>(docs: T[]) =>
     docs.map((d) => ({ updateOne: { filter: { id: d.id }, update: { $setOnInsert: d }, upsert: true } }));
   const write = async (name: string, docs: { id: string }[]) => {
@@ -80,13 +82,31 @@ async function syncImport(db: Db) {
       await db.collection(name).bulkWrite(upsert(docs) as never, { ordered: false });
     } catch (e) {
       // A slug already taken by an Audyogh-native record skips that one import, not the rest.
-      console.warn(`[audyogh] Indlay import into ${name}:`, (e as Error).message);
+      console.warn(`[audyogh] Import into ${name}:`, (e as Error).message);
     }
+  };
+  // Pre-rebrand records: the old source tag lives on in the database, so filter on its stored value.
+  const PRE_REBRAND = { "source.system": { $exists: true, $ne: "legacy" } };
+  const refresh = async <T extends { id: string }>(name: string, docs: T[], fields: (keyof T)[]) => {
+    if (!docs.length) return;
+    const ops = docs.map((d) => {
+      const set: Record<string, unknown> = {};
+      const unset: Record<string, ""> = {};
+      for (const f of fields) {
+        if (d[f] === undefined) unset[f as string] = "";
+        else set[f as string] = d[f];
+      }
+      return { updateOne: { filter: { id: d.id, ...PRE_REBRAND }, update: { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) } } };
+    });
+    await db.collection(name).bulkWrite(ops as never, { ordered: false });
   };
   await write("users", data.users);
   await write("parks", data.parks);
   await write("listings", data.listings);
-  await meta.updateOne({ _id: "indlay-import" }, { $set: { importedAt: data.importedAt } }, { upsert: true });
+  await refresh("parks", data.parks, ["source", "photos", "developer", "description"]);
+  await refresh("listings", data.listings, ["source", "photos", "developer", "description", "faqs", "summary"]);
+  await meta.updateOne({ _id: "legacy-import" }, { $set: { importedAt: data.importedAt } }, { upsert: true });
+  await meta.deleteMany({ _id: { $ne: "legacy-import" } });
 }
 
 const listings = async () => (await db()).collection<Listing>("listings");

@@ -67,7 +67,7 @@ export interface Listing {
   refreshedAt: string;
   rejectionReason?: string;
 
-  // Richer fields, filled for projects migrated from Indlay and available to listers later.
+  // Richer fields, filled for migrated v1 projects and available to listers later.
   /** Long description as plain text with blank-line paragraphs and "• " bullets. Never rendered as HTML. */
   description?: string;
   /** Public Vercel Blob URLs, first is the cover. */
@@ -87,9 +87,8 @@ export interface Listing {
 export type DistanceKey = "highway" | "airport" | "rail" | "port" | "icd" | "city";
 
 export interface ImportSource {
-  system: "indlay";
+  system: "legacy";
   id: number;
-  url: string;
 }
 
 export interface Park {

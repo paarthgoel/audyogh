@@ -1,8 +1,8 @@
 /**
  * Hand-picked imagery and highlights for the home page. All photos are the projects' own,
- * migrated from Indlay into our Blob store (never stock photography).
+ * migrated from v1 into our Blob store (never stock photography).
  */
-const BLOB = "https://smd9h5nyymrcjfp8.public.blob.vercel-storage.com/indlay";
+const BLOB = "https://smd9h5nyymrcjfp8.public.blob.vercel-storage.com/properties";
 
 export const HERO_PHOTO = { src: `${BLOB}/377/0.webp`, caption: "Lepakshi Knowledge Park, Andhra Pradesh", href: "/parks/lepakshi-knowledge-park" };
 

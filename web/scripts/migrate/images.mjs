@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Copy our own Indlay project photos into Vercel Blob, so Audyogh never hotlinks indlay.com.
+ * Copy our own v1 project photos into Vercel Blob, so Audyogh never hotlinks the old site.
  * India-only, matching transform.mjs. Idempotent: photos already in the manifest are skipped.
  *
- *   BLOB_READ_WRITE_TOKEN=… node scripts/indlay/images.mjs
+ *   LEGACY_SITE_URL=https://<old domain> BLOB_READ_WRITE_TOKEN=… node scripts/migrate/images.mjs
  *   (or put the token in ../.env.local — `vercel env pull` writes it there)
  *
- * Each photo is resized to at most 1600px wide and stored as WebP under indlay/<projectId>/<n>.webp.
- * Output: data/indlay-images.json  { "<projectId>": ["https://….blob.vercel-storage.com/…", …] }
+ * Each photo is resized to at most 1600px wide and stored as WebP under properties/<projectId>/<n>.webp.
+ * Output: data/legacy-images.json  { "<projectId>": ["https://….blob.vercel-storage.com/…", …] }
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -15,9 +15,11 @@ import { put } from "@vercel/blob";
 import sharp from "sharp";
 
 const ROOT = process.cwd();
-const RAW = path.join(ROOT, ".data", "indlay-raw.json");
-const OUT = path.join(ROOT, "data", "indlay-images.json");
-const BASE = "https://www.indlay.com/OnlineImages";
+const RAW = path.join(ROOT, ".data", "legacy-raw.json");
+const OUT = path.join(ROOT, "data", "legacy-images.json");
+const SITE = (process.env.LEGACY_SITE_URL ?? "").replace(/\/$/, "");
+if (!SITE) throw new Error("Set LEGACY_SITE_URL to the old site's origin.");
+const BASE = `${SITE}/OnlineImages`;
 const UA = "AudyoghMigration/1.0 (+https://audyogh.com)";
 const CONCURRENCY = 4;
 const MAX_PER_PROJECT = 6;
@@ -62,7 +64,7 @@ async function worker() {
           .resize({ width: 1600, withoutEnlargement: true })
           .webp({ quality: 78 })
           .toBuffer();
-        const blob = await put(`indlay/${job.id}/${i}.webp`, webp, {
+        const blob = await put(`properties/${job.id}/${i}.webp`, webp, {
           access: "public",
           contentType: "image/webp",
           addRandomSuffix: false,

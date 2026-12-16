@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
- * Export project records from the old Indlay site (our previous brand) for migration to Audyogh.
+ * Export project records from our previous site (v1, before the Audyogh rebrand) for migration.
  * Reads the sitemap, fetches each project page politely, and extracts the embedded project record.
  *
- *   node scripts/indlay/fetch.mjs [--limit N]
+ *   LEGACY_SITE_URL=https://<old domain> node scripts/migrate/fetch.mjs [--limit N]
  *
- * Output: .data/indlay-raw.json (git-ignored). India-only filtering happens in transform.mjs.
+ * Output: .data/legacy-raw.json (git-ignored). India-only filtering happens in transform.mjs.
  */
 import fs from "node:fs";
 import path from "node:path";
 
-const BASE = "https://www.indlay.com";
-const OUT = path.join(process.cwd(), ".data", "indlay-raw.json");
+const BASE = (process.env.LEGACY_SITE_URL ?? "").replace(/\/$/, "");
+if (!BASE) throw new Error("Set LEGACY_SITE_URL to the old site's origin.");
+const OUT = path.join(process.cwd(), ".data", "legacy-raw.json");
 const UA = "AudyoghMigration/1.0 (+https://audyogh.com)";
 const CONCURRENCY = 4;
 const PAUSE_MS = 250;
@@ -19,7 +20,7 @@ const limitArg = process.argv.indexOf("--limit");
 const LIMIT = limitArg > 0 ? Number(process.argv[limitArg + 1]) : Infinity;
 
 // Static pages and section indexes: everything else at the top level is a project page.
-const STATIC = new Set(["", "properties", "blogs", "services", "advisory", "about-us", "contact-us", "privacy-policy", "terms-and-conditions", "login", "register", "wishlist", "compare", "indlay", "faq", "careers"]);
+const STATIC = new Set(["", "properties", "blogs", "services", "advisory", "about-us", "contact-us", "privacy-policy", "terms-and-conditions", "login", "register", "wishlist", "compare", "faq", "careers"]);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

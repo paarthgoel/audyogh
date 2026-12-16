@@ -76,8 +76,8 @@ These affect the live v1 deployment whether or not v2 ships.
 - `public/` is 69 MB, mostly unused, including a 36 MB video.
 
 **Leftover branding and borrowed assets**
-- The package is named `indlay-frontend`.
-- Park logos are hotlinked from `indlay.com`, and images come from another project's S3 bucket (`fossip-restaurants-storage`).
+- The package is still named after the old brand.
+- Park logos are hotlinked from the old domain, and images come from another project's S3 bucket (`fossip-restaurants-storage`).
 - The about, contact and terms pages are lorem ipsum.
 
 ## What carries into v2

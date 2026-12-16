@@ -91,7 +91,7 @@ async function DemoBanner() {
   if (!isDemo()) return null;
   return (
     <div className="bg-ink px-4 py-1.5 text-center text-[11px] text-white/80">
-      Prototype. Listings and brokers marked <strong className="font-semibold text-white">(demo)</strong> are fictional; projects carried over from Indlay are real.
+      Prototype. Listings and brokers marked <strong className="font-semibold text-white">(demo)</strong> are fictional; every other project is real.
     </div>
   );
 }
