@@ -61,6 +61,17 @@ async function Directory() {
     }),
   );
   rows.sort((a, b) => b.live - a.live);
+  if (!rows.length) {
+    return (
+      <div className="card flex flex-wrap items-center justify-between gap-4 p-6">
+        <div>
+          <p className="font-semibold">Verified brokers and developers will appear here.</p>
+          <p className="text-sm text-muted">Create a free storefront, list your inventory and share one link with clients.</p>
+        </div>
+        <Link href="/signup?type=broker" className="btn-primary">Create your storefront</Link>
+      </div>
+    );
+  }
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map(({ b, live, interested }) => (

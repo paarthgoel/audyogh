@@ -172,12 +172,12 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
 
               <FactTiles l={l} clu={clu?.label} />
 
-              <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                <span><strong>{Math.max(0, Math.floor(daysSince(l.createdAt)))} days</strong> on Audyogh</span>
+              <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm [&>*+*]:border-l [&>*+*]:border-line-strong [&>*+*]:pl-4">
+                {!l.source && <span><strong>{Math.max(0, Math.floor(daysSince(l.createdAt)))} days</strong> on Audyogh</span>}
                 {proofLines(proof).map((line) => (
-                  <span key={line} className="border-l border-line-strong pl-4 font-semibold text-accent-600">{line}</span>
+                  <span key={line} className="font-semibold text-accent-600">{line}</span>
                 ))}
-                <span className="border-l border-line-strong pl-4 text-muted">{l.source ? `Updated ${timeAgo(l.refreshedAt)}` : `Confirmed ${timeAgo(l.refreshedAt)}`}</span>
+                <span className="text-muted">{l.source ? `Updated ${timeAgo(l.refreshedAt)}` : `Confirmed ${timeAgo(l.refreshedAt)}`}</span>
               </p>
             </div>
           </header>

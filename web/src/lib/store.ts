@@ -16,7 +16,7 @@ async function repo(): Promise<Repo> {
   return process.env.MONGODB_URI ? mongoRepo : memoryRepo;
 }
 
-/** Demo mode shows the "fictional data" banner and demo logins. Turn off with AUDYOGH_DEMO=off once real data is loaded. */
+/** Demo mode (AUDYOGH_DEMO=on) adds fictional data, the banner and demo logins. Off by default. */
 export { isDemoMode as isDemo } from "./mode";
 
 export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;

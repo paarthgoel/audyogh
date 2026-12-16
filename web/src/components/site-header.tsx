@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { Menu } from "lucide-react";
 import { currentUser } from "@/lib/auth";
 import { logoutAction } from "@/lib/actions";
@@ -88,6 +89,7 @@ function MobileMenu() {
 }
 
 async function DemoBanner() {
+  await connection(); // decide per request, never at build time
   if (!isDemo()) return null;
   return (
     <div className="bg-ink px-4 py-1.5 text-center text-[11px] text-white/80">

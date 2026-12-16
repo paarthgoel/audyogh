@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { isDemo } from "@/lib/store";
 import { DEMO_PASSWORD } from "@/lib/seed";
 import { LoginForm } from "./login-form";
@@ -32,6 +33,7 @@ async function WithNext({ searchParams }: { searchParams: PageProps<"/login">["s
 }
 
 async function DemoAccounts() {
+  await connection(); // decide per request, never at build time
   if (!isDemo()) return null;
   return (
     <div className="mt-6 rounded-xl border border-dashed border-line p-4 text-sm text-muted">

@@ -12,6 +12,7 @@ import type { Proof, Repo } from "./types";
  */
 interface Data {
   version?: number;
+  demo?: boolean;
   users: User[];
   parks: Park[];
   listings: Listing[];
@@ -26,10 +27,11 @@ function data(): Data {
   if (g.__audyogh) return g.__audyogh;
   try {
     const saved = JSON.parse(fs.readFileSync(FILE, "utf8")) as Data;
-    if (saved.version !== DATA_VERSION) throw new Error("stale store");
+    // Rebuild when the data changed or demo mode was switched, so fake data never outlives AUDYOGH_DEMO=on.
+    if (saved.version !== DATA_VERSION || (saved.demo ?? true) !== isDemoMode()) throw new Error("stale store");
     g.__audyogh = saved;
   } catch {
-    g.__audyogh = { version: DATA_VERSION, ...initialData(isDemoMode()) };
+    g.__audyogh = { version: DATA_VERSION, demo: isDemoMode(), ...initialData(isDemoMode()) };
     persist();
   }
   return g.__audyogh!;

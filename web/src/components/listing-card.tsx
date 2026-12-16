@@ -15,8 +15,12 @@ export function ListingCard({ listing: l, proof = [], refHandle, priority = fals
   const href = `/listings/${l.slug}${refHandle ? `?ref=${refHandle}` : ""}`;
   const place = [...new Set([l.city, l.district, l.state].filter(Boolean))].join(", ");
   const badge = statusBadge(l, proof[0]);
+  const priced = hasPrice(l);
+  const size = l.area.value > 0 ? formatArea(l.area.value, l.area.unit) : null;
+  // Lead with the price when there is one; otherwise the size is the most useful number.
+  const headline = priced ? priceLabel(l) : (size ?? "Price on request");
   const facts = [
-    l.area.value > 0 ? formatArea(l.area.value, l.area.unit) : null,
+    priced ? size : null,
     l.specs.powerKva ? `${l.specs.powerKva.toLocaleString("en-IN")} kVA` : null,
     `${ASSET_TYPES[l.assetType].label} ${DEAL_LABEL[l.dealType] ?? `· ${DEAL_TYPES[l.dealType]}`}`,
   ].filter(Boolean) as string[];
@@ -44,7 +48,10 @@ export function ListingCard({ listing: l, proof = [], refHandle, priority = fals
 
       <div className="flex flex-1 flex-col px-4 pt-3 pb-3.5">
         <div className="flex items-start justify-between gap-2">
-          <p className={`text-[22px] leading-tight font-bold tracking-tight ${hasPrice(l) ? "text-ink" : "text-ink/75"}`}>{priceLabel(l)}</p>
+          <p className="text-[22px] leading-tight font-bold tracking-tight text-ink">
+            {headline}
+            {!priced && size && <span className="ml-2 align-middle text-xs font-semibold tracking-normal text-muted">Price on request</span>}
+          </p>
           <div className="relative z-10 -mr-1 shrink-0">
             <CompareToggle id={l.id} slug={l.slug} title={l.title} />
           </div>
@@ -76,7 +83,8 @@ const DEAL_LABEL: Partial<Record<Listing["dealType"], string>> = { sale: "for sa
 /** One badge, most useful first: real interest, then newness, verification, freshness. */
 function statusBadge(l: Listing, proof?: string): { text: string; tone: string; icon?: boolean } | null {
   if (proof) return { text: proof, tone: "bg-accent text-white" };
-  if (daysSince(l.createdAt) < 14) return { text: "New", tone: "bg-accent text-white" };
+  // Migrated records carry the old site's last-update date, not a listing date, so they are never "New".
+  if (!l.source && daysSince(l.createdAt) < 14) return { text: "New", tone: "bg-accent text-white" };
   if (l.verification.level > 0) return { text: "Verified", tone: "bg-paper text-ok", icon: true };
   const d = Math.floor(daysSince(l.refreshedAt));
   if (d < 30) return { text: d < 1 ? "Updated today" : `Updated ${d} ${d === 1 ? "day" : "days"} ago`, tone: "bg-paper text-ink" };

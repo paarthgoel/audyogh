@@ -26,7 +26,7 @@ npm run dev          # http://localhost:3000
 The app starts with two kinds of data:
 
 - **Real projects migrated from v1** (India only): about 950 industrial parks and 1,100 listings with the developer's description, FAQs, connectivity and our own photos, from `web/data/legacy-import.json`. They start **Unverified**, with no interest or view counts, and their prices show as "on request" (v1 prices were placeholders).
-- **Demo data** (fictional parks, listings, brokers and leads) so the broker, admin and social-proof flows can be tried. It's on unless `AUDYOGH_DEMO=off`, and a banner says so.
+- **Demo data** (fictional parks, listings, brokers and leads) so the broker, admin and social-proof flows can be tried. It's off unless `AUDYOGH_DEMO=on` (local testing only), and a banner says so when on.
 
 With no database configured, everything is kept in `web/.data/store.json`. Delete that file to start fresh.
 
@@ -64,7 +64,7 @@ NEXT_PUBLIC_SITE_URL=        # e.g. https://audyogh.com (for canonical URLs and 
 NEXT_PUBLIC_SUPPORT_WHATSAPP=
 MONGODB_URI=                 # use MongoDB instead of the local JSON store; imported projects are inserted on first start
 MONGODB_DB=                  # optional, default "audyogh"
-AUDYOGH_DEMO=                # "off" hides the fictional demo data, banner and demo logins
+AUDYOGH_DEMO=                # "on" adds fictional demo data, banner and demo logins (local testing only)
 ```
 
 `npm start` refuses to run in production without `AUTH_SECRET`. For a local production run only, `AUDYOGH_ALLOW_DEV_SECRET=1` overrides that.

@@ -19,7 +19,7 @@ Audyogh is an industrial real-estate marketplace for India. Start with [README.m
 - **Data**
   - `src/lib/store.ts` is the only data-access module pages use. It picks a backend in `src/lib/repo/`: MongoDB when `MONGODB_URI` is set, otherwise memory with a JSON file in `.data/`.
   - Every read calls `await connection()`, so pages always show live data.
-  - Starting data comes from `src/lib/initial-data.ts`: real projects migrated from the v1 site (`data/legacy-import.json`, read from disk) plus fictional demo data when demo mode is on. Bump `DATA_VERSION` when it changes so local stores rebuild.
+  - Starting data comes from `src/lib/initial-data.ts`: real projects migrated from the v1 site (`data/legacy-import.json`, read from disk) plus fictional demo data only when `AUDYOGH_DEMO=on` (off by default and in every Vercel environment). Bump `DATA_VERSION` when it changes so local stores rebuild.
   - List queries leave out `description` and `faqs` on MongoDB. Only the detail page reads them.
 - **Server actions** (`src/lib/actions.ts`)
   - Check every input with zod.
