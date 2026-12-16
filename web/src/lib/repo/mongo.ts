@@ -1,4 +1,5 @@
 import "server-only";
+import { attachDatabasePool } from "@vercel/functions";
 import { MongoClient, type Db, type Filter, type UpdateFilter } from "mongodb";
 import { buildSeed } from "../seed";
 import { importedData } from "../initial-data";
@@ -21,7 +22,9 @@ function dbName() {
 }
 
 async function connect(): Promise<Db> {
-  const client = new MongoClient(process.env.MONGODB_URI!, { maxPoolSize: 10, appName: "audyogh-web", ignoreUndefined: true });
+  const client = new MongoClient(process.env.MONGODB_URI!, { maxPoolSize: 10, maxIdleTimeMS: 5000, appName: "audyogh-web", ignoreUndefined: true });
+  // Lets Vercel close idle connections when a function instance suspends, so pools don't leak.
+  attachDatabasePool(client);
   await client.connect();
   const db = client.db(dbName());
   await ensureSetup(db);
