@@ -3,6 +3,8 @@ import { BadgeCheck } from "lucide-react";
 import { ASSET_TYPES, DEAL_TYPES, POSTED_BY } from "@/lib/constants";
 import { daysSince, formatArea, hasPrice, priceLabel } from "@/lib/format";
 import type { Listing } from "@/lib/types";
+import type { Fit } from "@/lib/brief";
+import { FitBar, FitChips } from "./fit";
 import { CompareToggle } from "./compare";
 import { PropertyCover } from "./property-photos";
 import { SaveButton } from "./saved";
@@ -11,8 +13,10 @@ import { SaveButton } from "./saved";
  * Result card. One status badge on the photo, the price as the loudest thing, then a pipe-separated
  * fact line ("10 acre | 800 kVA | Park plot for sale"), the address, and a small line naming the source.
  */
-export function ListingCard({ listing: l, proof = [], refHandle, priority = false }: { listing: Listing; proof?: string[]; refHandle?: string; priority?: boolean }) {
-  const href = `/listings/${l.slug}${refHandle ? `?ref=${refHandle}` : ""}`;
+export function ListingCard({ listing: l, proof = [], refHandle, priority = false, fit, query }: { listing: Listing; proof?: string[]; refHandle?: string; priority?: boolean; fit?: Fit; query?: string }) {
+  // A brief travels with the link, so the listing page can show the same fit breakdown.
+  const params = [refHandle ? `ref=${refHandle}` : "", fit && query ? query : ""].filter(Boolean).join("&");
+  const href = `/listings/${l.slug}${params ? `?${params}` : ""}`;
   const place = [...new Set([l.city, l.district, l.state].filter(Boolean))].join(", ");
   const badge = statusBadge(l, proof[0]);
   const priced = hasPrice(l);
@@ -70,6 +74,12 @@ export function ListingCard({ listing: l, proof = [], refHandle, priority = fals
             {place && <span className="text-muted">, {place}</span>}
           </Link>
         </h3>
+        {fit && (
+          <div className="mt-3 space-y-2 border-t border-line pt-3">
+            <FitBar fit={fit} />
+            <FitChips items={fit.items} />
+          </div>
+        )}
         <p className="mt-auto truncate pt-2 text-[11px] font-medium tracking-wide text-muted uppercase">
           {l.developer ?? `Posted by ${POSTED_BY[l.postedBy].toLowerCase()}`}
         </p>

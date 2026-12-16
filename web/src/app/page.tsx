@@ -131,12 +131,21 @@ function Hero() {
         </h1>
 
         <form action="/search" role="search" className="mt-8 flex w-full max-w-xl items-center rounded-xl bg-paper text-ink shadow-[var(--shadow-pop)] focus-within:ring-2 focus-within:ring-accent">
-          <label htmlFor="h-q" className="sr-only">Search by city, industrial area or park</label>
-          <input id="h-q" name="q" placeholder="Enter a city, industrial area or park name" className="h-16 min-w-0 flex-1 rounded-xl bg-transparent pr-2 pl-5 text-base placeholder:text-muted focus:outline-none sm:text-lg" />
+          <label htmlFor="h-q" className="sr-only">Describe what you need, or search by city, park or developer</label>
+          <input id="h-q" name="brief" placeholder="5 acres near Sanand, orange category, near highway" className="h-16 min-w-0 flex-1 rounded-xl bg-transparent pr-2 pl-5 text-base placeholder:text-muted focus:outline-none sm:text-lg" />
           <button className="mr-2 grid size-12 shrink-0 place-items-center rounded-lg text-ink transition-colors hover:bg-sand" aria-label="Search">
             <Search className="size-6" strokeWidth={2.25} aria-hidden />
           </button>
         </form>
+
+        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/85 [text-shadow:0_1px_2px_rgb(0_0_0/0.4)]">
+          Try:
+          {["40–60k sq ft shed near Chennai, 750 kVA", "plot in an industrial park near Pune, red category", "10 acres near Vadodara, ready"].map((ex) => (
+            <Link key={ex} href={`/search?brief=${encodeURIComponent(ex)}`} className="underline decoration-white/40 underline-offset-4 hover:decoration-white">
+              {ex}
+            </Link>
+          ))}
+        </p>
 
         <Suspense fallback={<p className="mt-5 h-5" />}>
           <HeroStats />

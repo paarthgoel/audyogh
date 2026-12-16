@@ -1,5 +1,6 @@
 import { ASSET_TYPES, DEAL_TYPES, POSTED_BY } from "./constants";
 import { areaSqft, totalPrice } from "./format";
+import { fitFor, withinReach, type Fit, type Place } from "./brief";
 import type { AssetType, DealType, Listing, Pollution, PostedBy } from "./types";
 
 export interface SearchQuery {
@@ -15,7 +16,14 @@ export interface SearchQuery {
   pollution?: Pollution;
   minLevel?: number;
   postedBy?: PostedBy;
-  sort?: "relevance" | "newest" | "price_asc" | "price_desc" | "size_desc";
+  // Requirement brief (src/lib/brief.ts). In fit mode, criteria are scored instead of filtered.
+  brief?: string;
+  fit?: "on";
+  near?: string; // place key from buildPlaces()
+  within?: number; // km
+  maxHwKm?: number;
+  ready?: "1";
+  sort?: "fit" | "relevance" | "newest" | "price_asc" | "price_desc" | "size_desc";
   view?: "list" | "map";
   page?: number;
 }
@@ -47,7 +55,14 @@ export function parseQuery(sp: Raw): SearchQuery {
     pollution: pick(one(sp.pollution), ["white", "green", "orange", "red"] as const),
     minLevel: num(sp.minLevel),
     postedBy: pick(one(sp.postedBy), Object.keys(POSTED_BY) as PostedBy[]),
-    sort: pick(one(sp.sort), ["relevance", "newest", "price_asc", "price_desc", "size_desc"] as const),
+    brief: one(sp.brief)?.slice(0, 300),
+    fit: pick(one(sp.fit), ["on"] as const),
+    // Looked up in an in-memory place map only, never used in a database query.
+    near: one(sp.near)?.toLowerCase().slice(0, 60),
+    within: num(sp.within) ? Math.min(num(sp.within)!, 500) : undefined,
+    maxHwKm: num(sp.maxHwKm) ? Math.min(num(sp.maxHwKm)!, 200) : undefined,
+    ready: pick(one(sp.ready), ["1"] as const),
+    sort: pick(one(sp.sort), ["fit", "relevance", "newest", "price_asc", "price_desc", "size_desc"] as const),
     view: pick(one(sp.view), ["list", "map"] as const),
     page: num(sp.page) ? Math.min(Math.floor(num(sp.page)!), 500) : undefined,
   };
@@ -59,9 +74,39 @@ export function toSearchParams(q: SearchQuery): string {
   return p.toString();
 }
 
-export function filterListings(all: Listing[], q: SearchQuery): Listing[] {
+export interface Ranked {
+  listings: Listing[];
+  /** Fit per listing id, when the query is in fit mode. */
+  fit: Record<string, Fit>;
+}
+
+/**
+ * Fit mode (a requirement brief): deal, type, state, cluster, keyword and distance (2× the radius) still filter;
+ * size, power, category, highway, possession and verification are scored instead, so near misses stay visible
+ * and listings that don't state a fact aren't silently dropped. Results sort by fit unless another sort is chosen.
+ */
+export function rankListings(all: Listing[], q: SearchQuery, places: Map<string, Place>): Ranked {
+  if (q.fit !== "on") return { listings: filterListings(all, q, places), fit: {} };
+  const loose: SearchQuery = { ...q, asset: undefined, deal: undefined, minSqft: undefined, maxSqft: undefined, minKva: undefined, pollution: undefined, maxHwKm: undefined, ready: undefined, minLevel: undefined, sort: q.sort === "fit" || !q.sort ? "relevance" : q.sort };
+  const pool = filterListings(all, loose, places);
+  const fit: Record<string, Fit> = {};
+  for (const l of pool) {
+    const f = fitFor(l, q, places);
+    if (f) fit[l.id] = f;
+  }
+  if (!q.sort || q.sort === "fit") {
+    // Stable sort keeps the relevance order (verified, photos, fresh) among equal scores.
+    pool.sort((a, b) => (fit[b.id]?.score ?? 0) - (fit[a.id]?.score ?? 0));
+  }
+  return { listings: pool, fit };
+}
+
+export function filterListings(all: Listing[], q: SearchQuery, places?: Map<string, Place>): Listing[] {
   const terms = q.q?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
   let out = all.filter((l) => {
+    if (q.near && places && !withinReach(l, q, places)) return false;
+    if (q.maxHwKm && !(l.distancesKm.highway !== undefined && l.distancesKm.highway <= q.maxHwKm)) return false;
+    if (q.ready && l.specs.possession !== "ready") return false;
     if (q.cluster && l.clusterSlug !== q.cluster) return false;
     if (q.state && l.state.toLowerCase() !== q.state.toLowerCase()) return false;
     if (q.asset && l.assetType !== q.asset) return false;

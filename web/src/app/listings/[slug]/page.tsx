@@ -5,7 +5,9 @@ import { Suspense } from "react";
 import { AlertTriangle, Building2, CheckCircle2, ChevronRight, Circle, Clock, Container, Factory, Hammer, HardHat, LandPlot, MapPin, Plane, Route, Ruler, ScrollText, Ship, TrainFront } from "lucide-react";
 import { ASSET_TYPES, CLU_STATUS, DEAL_TYPES, POSTED_BY, TITLE_TYPES, VERIFICATION_LEVELS, clusterBySlug } from "@/lib/constants";
 import { altArea, daysSince, formatArea, hasPrice, inr, normalisedRates, priceLabel, ratesLabel, timeAgo } from "@/lib/format";
-import { isStale } from "@/lib/search";
+import { isStale, parseQuery, toSearchParams } from "@/lib/search";
+import { buildPlaces, fitFor, hasFitCriteria } from "@/lib/brief";
+import { FitBreakdown } from "@/components/fit";
 import { currentUser, visitorId } from "@/lib/auth";
 import { getListingBySlug, getParkById, getProof, getPublishedListings, getUserById, hasInterest, proofLines, toPublicUser } from "@/lib/store";
 import type { DistanceKey, Listing } from "@/lib/types";
@@ -56,6 +58,10 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
   const [ownerFull, park, proofMap, vid] = await Promise.all([getUserById(l.ownerId), l.parkId ? getParkById(l.parkId) : undefined, getProof([l.id]), visitorId()]);
   const owner = ownerFull ? toPublicUser(ownerFull) : undefined;
   const proof = proofMap[l.id];
+  // Arrived from brief matches: score this listing against the same brief.
+  const brief = parseQuery(sp);
+  const fit = brief.fit === "on" && hasFitCriteria(brief) ? fitFor(l, brief, buildPlaces(await getPublishedListings())) : undefined;
+  const backToMatches = `/search?${toSearchParams({ ...brief, page: undefined })}`;
   const interested = vid ? await hasInterest(l.id, vid) : false;
   const cluster = clusterBySlug(l.clusterSlug);
   const rates = normalisedRates(l);
@@ -170,7 +176,9 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
                 <span className="font-semibold text-accent-600">{rates ? "Ask for the price sheet" : "Get the latest price sheet"}</span>
               </a>
 
-              <FactTiles l={l} clu={clu?.label} />
+              {fit && <FitBreakdown fit={fit} backHref={backToMatches} />}
+
+          <FactTiles l={l} clu={clu?.label} />
 
               <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm [&>*+*]:border-l [&>*+*]:border-line-strong [&>*+*]:pl-4">
                 {!l.source && <span><strong>{Math.max(0, Math.floor(daysSince(l.createdAt)))} days</strong> on Audyogh</span>}

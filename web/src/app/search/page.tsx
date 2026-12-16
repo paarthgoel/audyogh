@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BellRing, ChevronDown, List, Map as MapIcon, Search, SlidersHorizontal, X } from "lucide-react";
+import { BellRing, ChevronDown, CircleHelp, List, Map as MapIcon, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { ASSET_TYPES, CLUSTERS, DEAL_TYPES, POSTED_BY, clusterBySlug } from "@/lib/constants";
-import { filterListings, paginate, parseQuery, toSearchParams, type SearchQuery } from "@/lib/search";
+import { paginate, parseQuery, rankListings, toSearchParams, type SearchQuery } from "@/lib/search";
+import { buildPlaces, parseBrief, sizeText, type Place } from "@/lib/brief";
 import { listingPin } from "@/lib/pins";
 import { getProof, getPublishedListings, proofLines } from "@/lib/store";
 import { AutoSubmitSelect } from "@/components/auto-submit";
@@ -37,22 +38,27 @@ const POLLUTION: [string, string][] = [["white", "White"], ["green", "Green"], [
 const KVA: [string, string][] = [["100", "100+ kVA"], ["300", "300+ kVA"], ["500", "500+ kVA"], ["1000", "1 MVA+"]];
 
 async function Results({ searchParams }: { searchParams: PageProps<"/search">["searchParams"] }) {
-  const q = parseQuery(await searchParams);
   const all = await getPublishedListings();
-  const results = filterListings(all, q);
+  const places = buildPlaces(all);
+  const q = resolveBrief(parseQuery(await searchParams), places);
+  const { listings: results, fit } = rankListings(all, q, places);
+  const fitMode = q.fit === "on";
+  const place = q.near ? places.get(q.near) : undefined;
+  const fitQuery = fitMode ? toSearchParams({ ...q, view: undefined, sort: undefined, page: undefined }) : undefined;
   const { items, page, pages } = paginate(results, q.page);
   const proof = await getProof(items.map((l) => l.id));
   const cluster = q.cluster ? clusterBySlug(q.cluster) : undefined;
   const states = [...new Set(all.map((l) => l.state))].sort();
   const state = q.state ? states.find((s) => s.toLowerCase() === q.state!.toLowerCase()) : undefined;
   const what = q.asset ? ASSET_TYPES[q.asset].plural : "Industrial properties";
-  const where = cluster ? cluster.name : state ?? (q.q ? `“${q.q}”` : "India");
+  const where = place ? `${place.label} (${q.within ?? 40} km)` : cluster ? cluster.name : state ?? (q.q ? `“${q.q}”` : "India");
   const deal = q.deal === "lease" ? " for lease" : q.deal === "sale" ? " for sale" : q.deal === "allotment" ? " on allotment" : "";
   const mapOnly = q.view === "map";
 
   return (
     <div>
       <FilterBar q={q} states={states} state={state} />
+      {fitMode && <BriefStrip q={q} places={places} state={state} />}
 
       {/* Map-led split: the corridor matters more than the photo, so the map takes the larger half (left). */}
       <div className={`grid ${mapOnly ? "" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,46rem)]"}`}>
@@ -69,18 +75,26 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 id="results-h" className="text-2xl">
-                {what}
-                {deal} in {where}
+                {fitMode ? (
+                  <>Best matches for your brief</>
+                ) : (
+                  <>
+                    {what}
+                    {deal} in {where}
+                  </>
+                )}
               </h1>
               <p className="mt-1 text-sm font-semibold">
                 {results.length.toLocaleString("en-IN")} {results.length === 1 ? "result" : "results"}
+                {fitMode && <span className="font-normal text-muted">{place ? ` near ${place.label} (closest within ${q.within ?? 40} km score highest)` : state ? ` in ${state}` : ""}, ranked by fit</span>}
                 {pages > 1 && <span className="font-normal text-muted"> · page {page} of {pages}</span>}
               </p>
             </div>
             <form action="/search" className="flex items-center gap-1">
               {hidden(q, ["sort", "page"])}
               <label htmlFor="sort" className="text-sm font-semibold text-accent-600">Sort:</label>
-              <AutoSubmitSelect id="sort" name="sort" defaultValue={q.sort ?? "relevance"} className="cursor-pointer bg-transparent py-1 pr-1 text-sm font-semibold text-accent-600 focus:outline-none">
+              <AutoSubmitSelect id="sort" name="sort" defaultValue={q.sort ?? (fitMode ? "fit" : "relevance")} className="cursor-pointer bg-transparent py-1 pr-1 text-sm font-semibold text-accent-600 focus:outline-none">
+                {fitMode && <option value="fit">Best fit</option>}
                 <option value="relevance">Verified first</option>
                 <option value="newest">Newest</option>
                 <option value="price_asc">Price: low to high</option>
@@ -93,7 +107,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
             </form>
           </div>
 
-          <ActiveFilters q={q} state={state} />
+          {!fitMode && <ActiveFilters q={q} state={state} />}
 
           {results.length === 0 ? (
             <div className="card p-6 md:p-8">
@@ -108,7 +122,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
               <div className="grid gap-4 sm:grid-cols-2">
                 {items.map((l, i) => (
                   <HoverSync key={l.id} id={l.id}>
-                    <ListingCard listing={l} proof={proofLines(proof[l.id])} priority={i < 2} />
+                    <ListingCard listing={l} proof={proofLines(proof[l.id])} priority={i < 2} fit={fit[l.id]} query={fitQuery} />
                   </HoverSync>
                 ))}
               </div>
@@ -145,6 +159,36 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
   );
 }
 
+/**
+ * A brief arrives as free text (?brief=…) from the hero or the brief box. Read it into criteria here, so a shared
+ * brief link always shows the same results. Text with nothing recognisable falls back to a keyword search.
+ */
+function resolveBrief(q: SearchQuery, places: Map<string, Place>): SearchQuery {
+  if (!q.brief || q.fit === "on") return q;
+  const { query, understood } = parseBrief(q.brief, places);
+  if (!understood.length) return { q: q.brief.slice(0, 80), view: q.view };
+  return { ...query, view: q.view };
+}
+
+/** The brief, read back as criteria the buyer can remove one by one, and what "?" means. */
+function BriefStrip({ q, places, state }: { q: SearchQuery; places: Map<string, Place>; state?: string }) {
+  return (
+    <div className="border-b border-line bg-accent-50/60 px-4 py-2.5 sm:px-6">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold">Your brief:</span>
+        <ActiveFiltersInline q={q} state={state} places={places} />
+        <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted">
+          <CircleHelp className="size-3.5" aria-hidden /> Fit counts only what a listing states. Not stated never counts as a match.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ActiveFiltersInline(props: { q: SearchQuery; state?: string; places: Map<string, Place> }) {
+  return <ActiveFilters {...props} inline />;
+}
+
 /** Keep the rest of the query when a form changes one part of it. */
 function hidden(q: SearchQuery, omit: (keyof SearchQuery)[]) {
   return Object.entries(q).map(([k, v]) =>
@@ -155,15 +199,25 @@ function hidden(q: SearchQuery, omit: (keyof SearchQuery)[]) {
 function FilterBar({ q, states, state }: { q: SearchQuery; states: string[]; state?: string }) {
   const moreCount = [q.minKva, q.pollution, q.minLevel, q.postedBy, q.cluster].filter(Boolean).length;
   return (
-    <div className="sticky top-16 z-30 border-b border-line bg-paper/95 backdrop-blur-xl">
-      <form action="/search" className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-3 sm:px-6 lg:overflow-visible">
+    <div className="no-scrollbar sticky top-16 z-30 flex items-center gap-2 overflow-x-auto border-b border-line bg-paper/95 px-4 py-3 backdrop-blur-xl sm:px-6 lg:overflow-visible">
+      {/* The brief is its own form: submitting it always re-reads the text. */}
+      <form action="/search" role="search" className="relative shrink-0">
         {q.view && <input type="hidden" name="view" value={q.view} />}
-        {q.sort && <input type="hidden" name="sort" value={q.sort} />}
-        <div className="relative shrink-0">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <label htmlFor="f-q" className="sr-only">Keyword</label>
-          <input id="f-q" name="q" defaultValue={q.q} placeholder="City, park, developer…" className="h-10 w-56 rounded-lg border border-line-strong bg-paper pr-3 pl-9 text-sm focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none lg:w-80" />
-        </div>
+        <Sparkles className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-accent" aria-hidden />
+        <label htmlFor="f-brief" className="sr-only">Describe what you need</label>
+        <input
+          id="f-brief"
+          name="brief"
+          defaultValue={q.brief ?? q.q}
+          placeholder="Describe what you need: 50,000 sq ft near Chennai, orange category…"
+          className="h-10 w-64 rounded-lg border border-line-strong bg-paper pr-3 pl-9 text-sm focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none lg:w-[26rem]"
+        />
+      </form>
+      <form action="/search" className="flex shrink-0 items-center gap-2">
+        {/* Pills refine the criteria; the brief context rides along. */}
+        {(["view", "sort", "q", "brief", "fit", "near", "within", "maxHwKm", "ready"] as const).map((k) =>
+          q[k] !== undefined && q[k] !== "" ? <input key={k} type="hidden" name={k} value={String(q[k])} /> : null,
+        )}
 
         <Pop label={q.deal ? DEAL_TYPES[q.deal] : "Buy or lease"} active={!!q.deal}>
           <Radios name="deal" value={q.deal} options={Object.entries(DEAL_TYPES)} any="Any" />
@@ -230,11 +284,11 @@ function FilterBar({ q, states, state }: { q: SearchQuery; states: string[]; sta
             </div>
           </div>
         </Pop>
-        <button className="btn-ghost h-10 shrink-0">Search</button>
-        <Link href={`/requirement?${toSearchParams({ cluster: q.cluster, asset: q.asset, deal: q.deal })}`} className="btn-primary ml-auto h-10 shrink-0">
-          <BellRing className="size-4" aria-hidden /> Save search
-        </Link>
+        <button className="btn-ghost h-10 shrink-0">Apply</button>
       </form>
+      <Link href={`/requirement?${toSearchParams({ cluster: q.cluster, asset: q.asset, deal: q.deal })}`} className="btn-primary ml-auto h-10 shrink-0">
+        <BellRing className="size-4" aria-hidden /> Save search
+      </Link>
     </div>
   );
 }
@@ -273,12 +327,11 @@ function Radios({ name, value, options, any }: { name: string; value?: string; o
 }
 
 function sizeLabel(q: SearchQuery) {
-  const f = (n: number) => (n >= 43560 ? `${+(n / 43560).toFixed(1)} ac` : `${Math.round(n / 1000)}k sq ft`);
-  if (q.minSqft && q.maxSqft) return `${f(q.minSqft)}–${f(q.maxSqft)}`;
-  return q.minSqft ? `${f(q.minSqft)}+` : `Up to ${f(q.maxSqft!)}`;
+  const t = sizeText(q.minSqft, q.maxSqft);
+  return t[0].toUpperCase() + t.slice(1);
 }
 
-function ActiveFilters({ q, state }: { q: SearchQuery; state?: string }) {
+function ActiveFilters({ q, state, places, inline = false }: { q: SearchQuery; state?: string; places?: Map<string, Place>; inline?: boolean }) {
   const chips: [keyof SearchQuery, string][] = [];
   if (q.q) chips.push(["q", `“${q.q}”`]);
   if (q.deal) chips.push(["deal", DEAL_TYPES[q.deal]]);
@@ -291,21 +344,25 @@ function ActiveFilters({ q, state }: { q: SearchQuery; state?: string }) {
   if (q.pollution) chips.push(["pollution", `${q.pollution[0].toUpperCase()}${q.pollution.slice(1)} category`]);
   if (q.minLevel) chips.push(["minLevel", LEVELS.find(([v]) => Number(v) === q.minLevel)?.[1] ?? "Verified"]);
   if (q.postedBy) chips.push(["postedBy", `By ${POSTED_BY[q.postedBy].toLowerCase()}`]);
+  if (q.near) chips.push(["near", `Within ${q.within ?? 40} km of ${places?.get(q.near)?.label ?? q.near}`]);
+  if (q.maxHwKm) chips.push(["maxHwKm", `≤ ${q.maxHwKm} km to highway`]);
+  if (q.ready) chips.push(["ready", "Ready to move"]);
   if (!chips.length) return null;
   const without = (k: keyof SearchQuery) => {
     const next: SearchQuery = { ...q, [k]: undefined, page: undefined };
     if (k === "minSqft") next.maxSqft = undefined;
+    if (k === "near") next.within = undefined;
     return `/search?${toSearchParams(next)}`;
   };
   return (
-    <div className="mb-5 flex flex-wrap items-center gap-2">
+    <div className={inline ? "contents" : "mb-5 flex flex-wrap items-center gap-2"}>
       {chips.map(([k, label]) => (
-        <Link key={k} href={without(k)} className="chip border border-line-strong bg-sand py-1.5 pr-2 text-ink hover:border-ink/40" aria-label={`Remove filter ${label}`}>
+        <Link key={k} href={without(k)} className={`chip border py-1.5 pr-2 text-ink hover:border-ink/40 ${inline ? "border-accent/30 bg-paper" : "border-line-strong bg-sand"}`} aria-label={`Remove ${label}`}>
           {label} <X className="size-3.5" aria-hidden />
         </Link>
       ))}
       <Link href={q.view ? `/search?view=${q.view}` : "/search"} className="text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline">
-        Clear all
+        {inline ? "Start over" : "Clear all"}
       </Link>
     </div>
   );

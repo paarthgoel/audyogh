@@ -76,7 +76,7 @@ function MobileMenu() {
       <div className="absolute top-12 left-0 w-64 rounded-2xl border border-line bg-paper p-2 shadow-[var(--shadow-pop)]">
         <form action="/search" role="search" className="mb-2">
           <label htmlFor="mob-q" className="sr-only">Search</label>
-          <input id="mob-q" name="q" placeholder="City, park or keyword" className="field rounded-full" />
+          <input id="mob-q" name="brief" placeholder="Describe what you need" className="field rounded-full" />
         </form>
         {[...NAV, ...NAV_RIGHT].map((n) => (
           <Link key={n.href} href={n.href} className="block rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-sand">
