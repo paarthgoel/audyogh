@@ -1,6 +1,7 @@
 import type { AssetType } from "@/lib/types";
 import { AssetVisual } from "./asset-visual";
 import { SafeImage } from "./safe-image";
+import { photoUrl } from "@/lib/photos";
 
 /**
  * Real photos when the property has them (stored in Vercel Blob), otherwise the typed placeholder.
@@ -142,7 +143,7 @@ function Tile({
 }) {
   return (
     <a
-      href={src}
+      href={photoUrl(src)}
       target="_blank"
       rel="noopener"
       className={`group/tile relative block min-h-0 overflow-hidden bg-sand ${className}`}

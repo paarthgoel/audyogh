@@ -2,6 +2,7 @@
 
 import Image, { type ImageProps } from "next/image";
 import { useState, type ReactNode } from "react";
+import { isBundledPhoto, photoUrl } from "@/lib/photos";
 
 /**
  * next/image that renders `fallback` instead of a broken image when the photo fails to load
@@ -14,5 +15,7 @@ export function SafeImage({
 }: ImageProps & { fallback?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <>{fallback}</>;
-  return <Image {...props} alt={props.alt} onError={() => setFailed(true)} />;
+  const src = typeof props.src === "string" ? photoUrl(props.src) : props.src;
+  const bundled = typeof src === "string" && isBundledPhoto(src);
+  return <Image {...props} src={src} unoptimized={props.unoptimized || bundled} alt={props.alt} onError={() => setFailed(true)} />;
 }

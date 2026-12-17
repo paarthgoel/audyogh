@@ -1,8 +1,13 @@
 import { formatArea, hasArea, priceLabel } from "./format";
 import type { Listing, Park } from "./types";
+import { isBundledPhoto, photoUrl } from "./photos";
 
 /** Small, optimised thumbnail for map popups (served by Next's image optimiser from our Blob store). */
-export const thumb = (src?: string, w = 384) => (src ? `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=70` : undefined);
+export const thumb = (src?: string, w = 384) => {
+  if (!src) return undefined;
+  const url = photoUrl(src);
+  return isBundledPhoto(url) ? url : `/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=70`;
+};
 
 /** Price pill label: price when there is one, otherwise the size, so pins stay informative. */
 export function pinLabel(l: Listing) {

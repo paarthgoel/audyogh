@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { photoUrl } from "@/lib/photos";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CheckCircle2, Landmark } from "lucide-react";
@@ -15,7 +16,7 @@ const OWNERSHIP = { government: "Government", private: "Private", ppp: "Publicâ€
 export async function generateMetadata({ params }: PageProps<"/parks/[slug]">): Promise<Metadata> {
   const p = await getParkBySlug((await params).slug);
   return p
-    ? { title: `${p.name}, ${p.city}`, description: p.description, alternates: { canonical: `/parks/${p.slug}` }, ...(p.photos?.length ? { openGraph: { images: [{ url: p.photos[0] }] } } : {}) }
+    ? { title: `${p.name}, ${p.city}`, description: p.description, alternates: { canonical: `/parks/${p.slug}` }, ...(p.photos?.length ? { openGraph: { images: [{ url: photoUrl(p.photos[0]) }] } } : {}) }
     : { title: "Park not found" };
 }
 

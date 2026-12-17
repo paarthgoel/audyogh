@@ -119,7 +119,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
             </div>
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {items.map((l, i) => (
                   <HoverSync key={l.id} id={l.id}>
                     <ListingCard listing={l} proof={proofLines(proof[l.id])} priority={i < 2} fit={fit[l.id]} query={fitQuery} />
@@ -201,7 +201,7 @@ function FilterBar({ q, states, state }: { q: SearchQuery; states: string[]; sta
   return (
     <div className="no-scrollbar sticky top-16 z-30 flex items-center gap-2 overflow-x-auto border-b border-line bg-paper/95 px-4 py-3 backdrop-blur-xl sm:px-6 lg:overflow-visible">
       {/* The brief is its own form: submitting it always re-reads the text. */}
-      <form action="/search" role="search" className="relative shrink-0">
+      <form action="/search" role="search" className="relative shrink-0 lg:min-w-48 lg:shrink lg:basis-[26rem]">
         {q.view && <input type="hidden" name="view" value={q.view} />}
         <Sparkles className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-accent" aria-hidden />
         <label htmlFor="f-brief" className="sr-only">Describe what you need</label>
@@ -210,7 +210,7 @@ function FilterBar({ q, states, state }: { q: SearchQuery; states: string[]; sta
           name="brief"
           defaultValue={q.brief ?? q.q}
           placeholder="Describe what you need: 50,000 sq ft near Chennai, orange category…"
-          className="h-10 w-64 rounded-lg border border-line-strong bg-paper pr-3 pl-9 text-sm focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none lg:w-[26rem]"
+          className="h-10 w-64 rounded-lg border border-line-strong bg-paper pr-3 pl-9 text-sm focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none lg:w-full"
         />
       </form>
       <form action="/search" className="flex shrink-0 items-center gap-2">

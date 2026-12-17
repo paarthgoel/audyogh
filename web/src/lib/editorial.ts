@@ -2,9 +2,8 @@
  * Hand-picked imagery and highlights for the home page. All photos are the projects' own,
  * migrated from v1 into our Blob store (never stock photography).
  */
-const BLOB = "https://smd9h5nyymrcjfp8.public.blob.vercel-storage.com/properties";
 
-export const HERO_PHOTO = { src: `${BLOB}/377/0.webp`, caption: "Lepakshi Knowledge Park, Andhra Pradesh", href: "/parks/lepakshi-knowledge-park" };
+export const HERO_PHOTO = { src: "/photos/377/0.webp", caption: "Lepakshi Knowledge Park, Andhra Pradesh", href: "/parks/lepakshi-knowledge-park" };
 
 /** Parks with real aerial photography (not master plans), shown in "Featured industrial parks". */
 export const FEATURED_PARK_SLUGS = [

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { photoUrl } from "@/lib/photos";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: PageProps<"/listings/[slug]">
     title,
     description,
     alternates: { canonical: `/listings/${l.slug}` },
-    openGraph: { title, description, type: "website", url: `/listings/${l.slug}`, ...(l.photos?.length ? { images: [{ url: l.photos[0] }] } : {}) },
+    openGraph: { title, description, type: "website", url: `/listings/${l.slug}`, ...(l.photos?.length ? { images: [{ url: photoUrl(l.photos[0]) }] } : {}) },
   };
 }
 
