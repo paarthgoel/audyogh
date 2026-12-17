@@ -108,13 +108,17 @@ function FitToPins({ pins }: { pins: MapPin[] }) {
   const map = useMap();
   const key = pins.map((p) => p.id).join(",");
   useEffect(() => {
+    // No animation: an animated zoom that finishes after the user has navigated away
+    // throws "_leaflet_pos" errors because the map's panes are already gone.
+    const alive = () => map.getContainer().isConnected;
     const fit = () => {
-      map.invalidateSize();
-      if (pins.length > 1) map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng])), { padding: [56, 56], maxZoom: 12 });
-      else if (pins.length === 1) map.setView([pins[0].lat, pins[0].lng], 11);
+      if (!alive()) return;
+      map.invalidateSize({ animate: false });
+      if (pins.length > 1) map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng])), { padding: [56, 56], maxZoom: 12, animate: false });
+      else if (pins.length === 1) map.setView([pins[0].lat, pins[0].lng], 11, { animate: false });
     };
     const t = setTimeout(fit, 50);
-    const ro = new ResizeObserver(() => map.invalidateSize());
+    const ro = new ResizeObserver(() => alive() && map.invalidateSize({ animate: false }));
     ro.observe(map.getContainer());
     return () => {
       clearTimeout(t);

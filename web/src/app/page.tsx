@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { SafeImage } from "@/components/safe-image";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -22,6 +23,9 @@ import type { AssetType } from "@/lib/types";
 import { getParks, getProof, getPublishedListings, proofLines } from "@/lib/store";
 import { ListingCard } from "@/components/listing-card";
 import { PropertyCover } from "@/components/property-photos";
+
+/** The home page's preferred address, so www and vercel.app copies don't compete in Google. */
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const TYPE_ICON: Record<AssetType, typeof Factory> = {
   land: LandPlot,
