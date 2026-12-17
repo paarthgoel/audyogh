@@ -60,7 +60,7 @@ Demo logins (password `audyogh-demo`):
 
 ```
 AUTH_SECRET=                 # required in production: long random string used to sign session cookies
-NEXT_PUBLIC_SITE_URL=        # e.g. https://audyogh.com (for canonical URLs and preview images)
+NEXT_PUBLIC_SITE_URL=        # e.g. https://audyogh.ai (for canonical URLs and preview images)
 NEXT_PUBLIC_SUPPORT_WHATSAPP=
 MONGODB_URI=                 # use MongoDB instead of the local JSON store; imported projects are inserted on first start
 MONGODB_DB=                  # optional, default "audyogh"

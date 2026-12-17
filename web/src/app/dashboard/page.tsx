@@ -72,7 +72,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
           <div>
             <p className="label">Your storefront link</p>
             <Link href={`/b/${user.handle}`} className="inline-flex items-center gap-1.5 font-mono text-navy hover:underline">
-              audyogh.com/b/{user.handle} <ExternalLink className="size-3.5" aria-hidden />
+              audyogh.ai/b/{user.handle} <ExternalLink className="size-3.5" aria-hidden />
             </Link>
             <p className="mt-1 text-xs text-muted">Share once — it always shows your current stock. Enquiries through it are credited to you ({viaLink} so far).</p>
           </div>

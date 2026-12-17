@@ -74,7 +74,7 @@ export default function Home() {
             <p className="text-sm font-semibold text-accent">For brokers & developers</p>
             <h2 className="mt-4 text-3xl font-semibold md:text-4xl">Your inventory, one link. Always up to date.</h2>
             <p className="mt-4 max-w-md text-white/70">
-              A verified storefront at <span className="font-mono text-white">audyogh.com/b/your-name</span>. Share it on WhatsApp, update stock in seconds, and see who&apos;s interested. Enquiries from your link are credited to you.
+              A verified storefront at <span className="font-mono text-white">audyogh.ai/b/your-name</span>. Share it on WhatsApp, update stock in seconds, and see who&apos;s interested. Enquiries from your link are credited to you.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/signup?type=broker" className="btn-primary px-5 py-3">Create your free storefront</Link>

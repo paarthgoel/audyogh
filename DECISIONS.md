@@ -6,7 +6,7 @@ Last updated: 17 Dec 2026.
 
 | # | Date | Decision | Decided by | Why | Replaces |
 |---|---|---|---|---|---|
-| D8 | 17 Dec 2026 | **Launch domain: audyogh.com** (registered with GoDaddy), pointed at Vercel. | Paarth | The code already uses it for the sitemap and Google settings, and it carries the new brand. | — |
+| D8 | 17 Dec 2026 | **Launch domain: audyogh.ai** (GoDaddy, registered Apr 2025), pointed at Vercel. | Paarth | audyogh.com turned out to be unregistered (.com registry lookup, 17 Dec 2026); audyogh.ai is already owned and carries the new brand. | audyogh.com |
 | D7 | 17 Dec 2026 | **Go live today as a public beta**, and continue the stages alongside it. Paarth builds an SEO and AEO bot himself. | Paarth | Google takes weeks to months to rank a new site, so every day live counts. What the stages teach us then reshapes a live site rather than an unseen prototype. | Stage 10 as the only launch point |
 | D6 | 17 Dec 2026 | **Who pays first: industrial park developers and operators**, for example per qualified enquiry or for a featured listing (pricing still to be set). Space-seekers use Audyogh free. | Paarth | Our 949 parks are their stock, they already have marketing budgets, and a qualified enquiry for a plot is worth a lot to them. Brokers, and paid services for seekers, come later. | — |
 | D5 | 17 Dec 2026 | **Targets for D4 wait for the old site's real numbers** (Search Console if it exists, Hotjar sessions, enquiries saved in the old database). | Paarth | Targets should start from a real baseline, not a guess. | — |
@@ -24,6 +24,7 @@ Last updated: 17 Dec 2026.
 
 ## Open questions
 
+0. **Paarth:** add the three Vercel DNS records at GoDaddy for audyogh.ai.
 1. Old site's numbers: Google Search Console clicks (if set up), Hotjar sessions per month, enquiries per month (Paarth to look up)
 2. Monthly budget (deadline answered: today, D7)
 3. Do you have a Google Ads account? Keyword Planner is free inside it and gives real monthly search numbers.

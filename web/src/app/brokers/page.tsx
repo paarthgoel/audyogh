@@ -27,7 +27,7 @@ export default function BrokersPage() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {[
-            { Icon: Link2, t: "Your personal link", b: "audyogh.com/b/your-name — share once on WhatsApp; it's always current." },
+            { Icon: Link2, t: "Your personal link", b: "audyogh.ai/b/your-name — share once on WhatsApp; it's always current." },
             { Icon: RefreshCw, t: "Update stock in seconds", b: "Mark sold or let out, or confirm still available, with one tap." },
             { Icon: Users, t: "Interest you can show", b: "“22 businesses interested” — counted once per browser, never inflated." },
             { Icon: BarChart3, t: "Leads credited to you", b: "Anyone arriving via your link or ?ref tag is attributed to you." },
