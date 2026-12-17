@@ -23,6 +23,7 @@ import { ListingMap } from "@/components/listing-map";
 import { ShareButtons } from "@/components/share";
 import { ViewBeacon } from "@/components/view-beacon";
 import { CompareToggle } from "@/components/compare";
+import { MobileContactBar } from "@/components/mobile-contact-bar";
 
 export async function generateMetadata({ params }: PageProps<"/listings/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -101,10 +102,14 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
     : undefined;
 
   return (
-    <article className="container-x pt-6 pb-16">
+    <article className="container-x pt-6 pb-24 lg:pb-16">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       {faqLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd).replace(/</g, "\\u003c") }} />}
       <ViewBeacon listingId={l.id} refHandle={creditHandle} />
+      <MobileContactBar
+        price={priceLabel(l)}
+        summary={[l.area.value ? formatArea(l.area.value, l.area.unit) : null, ASSET_TYPES[l.assetType].label, DEAL_TYPES[l.dealType]].filter(Boolean).join(" · ")}
+      />
 
       <div className="relative">
         <PhotoGallery photos={l.photos} type={l.assetType} title={l.title} />
@@ -135,7 +140,7 @@ async function ListingContent({ params, searchParams }: Pick<PageProps<"/listing
           </a>
         ))}
         <span className="ml-auto hidden shrink-0 pl-4 text-sm font-bold md:inline">{priceLabel(l)}</span>
-        <a href="#contact" className="btn-primary my-2 ml-3 shrink-0 py-2">Contact</a>
+        <a href="#contact" className="btn-primary my-2 ml-3 shrink-0 py-2 max-lg:hidden">Contact</a>
       </nav>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">

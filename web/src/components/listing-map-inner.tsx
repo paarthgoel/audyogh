@@ -43,8 +43,13 @@ export default function ListingMapInner({ pins, refHandle }: { pins: MapPin[]; r
     : [21.5, 78.5];
   const dense = pins.length > DENSE;
   const bounds = pins.length > 1 ? L.latLngBounds(pins.map((p) => [p.lat, p.lng])) : undefined;
+  // Next keeps recently visited pages alive but hidden, and re-attaches them on Back. Leaflet can't
+  // re-use a container it was removed from, so each time this page is hidden the map gets a fresh one.
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => () => setGeneration((g) => g + 1), []);
   return (
     <MapContainer
+      key={generation}
       center={center}
       zoom={pins.length === 1 ? 11 : 5}
       bounds={bounds}
