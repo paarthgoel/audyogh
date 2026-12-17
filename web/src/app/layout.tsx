@@ -4,6 +4,8 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { CompareTray } from "@/components/compare";
 import "./globals.css";
+import { Suspense } from "react";
+import { PopoverCloser } from "@/components/popover-closer";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -31,6 +33,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="flex-1">{children}</main>
         <SiteFooter />
         <CompareTray />
+        <Suspense fallback={null}>
+          <PopoverCloser />
+        </Suspense>
       </body>
     </html>
   );

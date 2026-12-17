@@ -219,13 +219,13 @@ function FilterBar({ q, states, state }: { q: SearchQuery; states: string[]; sta
           q[k] !== undefined && q[k] !== "" ? <input key={k} type="hidden" name={k} value={String(q[k])} /> : null,
         )}
 
-        <Pop label={q.deal ? DEAL_TYPES[q.deal] : "Buy or lease"} active={!!q.deal}>
+        <Pop label={q.deal ? DEAL_TYPES[q.deal] : "Buy or lease"} active={!!q.deal} autoApply>
           <Radios name="deal" value={q.deal} options={Object.entries(DEAL_TYPES)} any="Any" />
         </Pop>
-        <Pop label={q.asset ? ASSET_TYPES[q.asset].label : "Property type"} active={!!q.asset}>
+        <Pop label={q.asset ? ASSET_TYPES[q.asset].label : "Property type"} active={!!q.asset} autoApply>
           <Radios name="asset" value={q.asset} options={Object.entries(ASSET_TYPES).map(([k, v]) => [k, v.plural])} any="All types" />
         </Pop>
-        <Pop label={state ?? "State"} active={!!state}>
+        <Pop label={state ?? "State"} active={!!state} autoApply>
           <label className="label" htmlFor="f-state">State</label>
           <select id="f-state" name="state" defaultValue={state ?? ""} className="field">
             <option value="">All of India</option>
@@ -242,7 +242,7 @@ function FilterBar({ q, states, state }: { q: SearchQuery; states: string[]; sta
           </div>
           <p className="mt-2 text-xs text-muted">1 acre = 43,560 sq ft</p>
         </Pop>
-        <Pop label={q.maxBudget ? (BUDGETS.find(([v]) => Number(v) === q.maxBudget)?.[1] ?? "Budget") : "Budget"} active={!!q.maxBudget}>
+        <Pop label={q.maxBudget ? (BUDGETS.find(([v]) => Number(v) === q.maxBudget)?.[1] ?? "Budget") : "Budget"} active={!!q.maxBudget} autoApply>
           <Radios name="maxBudget" value={q.maxBudget ? String(q.maxBudget) : undefined} options={BUDGETS} any="Any budget" />
           <p className="mt-2 text-xs text-muted">Total price for sale, monthly rent for lease. Listings without a price are left out.</p>
         </Pop>
@@ -293,10 +293,27 @@ function FilterBar({ q, states, state }: { q: SearchQuery; states: string[]; sta
   );
 }
 
-/** Pill that opens a popover (a <details>, so it works without JS). Every popover has an Apply that submits the whole bar. */
-function Pop({ label, active, children, wide = false, align = "left" }: { label: React.ReactNode; active?: boolean; children: React.ReactNode; wide?: boolean; align?: "left" | "right" }) {
+/**
+ * Pill that opens a popover (a <details>, so it works without JS). Every popover has an Apply that submits the whole bar.
+ * `autoApply`: a single-choice popover applies as soon as an option is picked (see PopoverCloser).
+ */
+function Pop({
+  label,
+  active,
+  children,
+  wide = false,
+  align = "left",
+  autoApply = false,
+}: {
+  label: React.ReactNode;
+  active?: boolean;
+  children: React.ReactNode;
+  wide?: boolean;
+  align?: "left" | "right";
+  autoApply?: boolean;
+}) {
   return (
-    <details className="group relative shrink-0">
+    <details data-popover="" data-autoapply={autoApply ? "" : undefined} className="group relative shrink-0">
       <summary className={`pill h-10 cursor-pointer select-none ${active ? "pill-on" : ""}`}>
         {label}
         <ChevronDown className="size-4 opacity-60 transition-transform group-open:rotate-180" aria-hidden />

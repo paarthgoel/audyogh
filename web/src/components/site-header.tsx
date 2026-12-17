@@ -69,7 +69,7 @@ export function SiteHeader() {
 
 function MobileMenu() {
   return (
-    <details className="group relative">
+    <details data-popover="" className="group relative">
       <summary className="btn-quiet -ml-2 cursor-pointer px-2.5" aria-label="Menu">
         <Menu className="size-5" aria-hidden />
       </summary>
