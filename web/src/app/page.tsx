@@ -152,7 +152,8 @@ function Hero() {
         </Suspense>
       </div>
 
-      <Link href={HERO_PHOTO.href} className="absolute right-4 bottom-3 hidden text-xs text-white/70 hover:text-white md:inline">
+      {/* Shown only while the photo is on the page: SafeImage removes the img if it fails to load. */}
+      <Link href={HERO_PHOTO.href} className="absolute right-4 bottom-3 hidden text-xs text-white/70 hover:text-white md:[img~&]:inline">
         Pictured: {HERO_PHOTO.caption}
       </Link>
     </section>

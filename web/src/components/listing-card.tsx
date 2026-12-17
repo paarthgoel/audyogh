@@ -54,7 +54,7 @@ export function ListingCard({ listing: l, proof = [], refHandle, priority = fals
         <div className="flex items-start justify-between gap-2">
           <p className="text-[22px] leading-tight font-bold tracking-tight text-ink">
             {headline}
-            {!priced && size && <span className="ml-2 align-middle text-xs font-semibold tracking-normal text-muted">Price on request</span>}
+            {!priced && size && <span className="ml-2 inline-block align-middle text-xs font-semibold tracking-normal whitespace-nowrap text-muted">Price on request</span>}
           </p>
           <div className="relative z-10 -mr-1 shrink-0">
             <CompareToggle id={l.id} slug={l.slug} title={l.title} />
