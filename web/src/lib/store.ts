@@ -4,7 +4,7 @@ import { SOCIAL_PROOF_MIN } from "./constants";
 import { memoryRepo } from "./repo/memory";
 import { mongoRepo } from "./repo/mongo";
 import type { Proof, Repo } from "./repo/types";
-import type { Lead, Listing, User } from "./types";
+import type { Lead, LeadMessage, Listing, User } from "./types";
 
 /**
  * Data access façade. MongoDB when MONGODB_URI is set (Vercel's Atlas integration sets it),
@@ -56,6 +56,9 @@ export const insertLead = async (l: Lead) => (await repo()).leads.insert(l);
 export const getLeads = async (filter: { ownerId?: string } = {}) => (await repo()).leads.list(filter);
 export const getLeadById = async (id: string) => (await repo()).leads.byId(id);
 export const updateLeadStatus = async (id: string, status: Lead["status"]) => (await repo()).leads.setStatus(id, status);
+export const getLeadsByBuyer = async (buyerVid: string) => (await repo()).leads.byBuyer(buyerVid);
+export const updateLead = async (id: string, patch: Partial<Pick<Lead, "share" | "status">>) => (await repo()).leads.update(id, patch);
+export const addLeadMessage = async (id: string, message: LeadMessage) => (await repo()).leads.addMessage(id, message);
 
 // Signals / social proof
 export const hasInterest = async (listingId: string, visitorId: string) => (await repo()).signals.hasInterest(listingId, visitorId);

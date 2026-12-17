@@ -45,7 +45,7 @@ async function ensureSetup(db: Db) {
     db.collection("listings").createIndexes([{ key: { id: 1 }, unique: true }, { key: { slug: 1 }, unique: true }, { key: { status: 1, clusterSlug: 1 } }, { key: { ownerId: 1 } }]),
     db.collection("users").createIndexes([{ key: { id: 1 }, unique: true }, { key: { email: 1 }, unique: true }, { key: { handle: 1 }, unique: true, sparse: true }]),
     db.collection("parks").createIndexes([{ key: { id: 1 }, unique: true }, { key: { slug: 1 }, unique: true }]),
-    db.collection("leads").createIndexes([{ key: { id: 1 }, unique: true }, { key: { ownerId: 1, createdAt: -1 } }]),
+    db.collection("leads").createIndexes([{ key: { id: 1 }, unique: true }, { key: { ownerId: 1, createdAt: -1 } }, { key: { buyerVid: 1 }, sparse: true }]),
     db.collection("signals").createIndexes([{ key: { listingId: 1, kind: 1, visitorId: 1 } }, { key: { at: 1 } }]),
   ]);
   // Seed fictional demo data into an empty database only when demo mode is on.
@@ -164,6 +164,13 @@ export const mongoRepo: Repo = {
     byId: async (id) => one((await leads()).findOne({ id }, NO_ID)),
     setStatus: async (id, status) => {
       await (await leads()).updateOne({ id }, { $set: { status } });
+    },
+    byBuyer: async (buyerVid) => (await leads()).find({ buyerVid }, NO_ID).sort({ createdAt: -1 }).toArray(),
+    update: async (id, patch) => {
+      await (await leads()).updateOne({ id }, { $set: patch });
+    },
+    addMessage: async (id, message) => {
+      await (await leads()).updateOne({ id }, { $push: { messages: message } });
     },
   },
   signals: {

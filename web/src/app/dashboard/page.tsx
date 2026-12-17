@@ -153,7 +153,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
 
       <section>
         <h2 className="mb-3 text-xl font-semibold">Leads</h2>
-        <LeadsTable leads={leads} listings={listings} />
+        <LeadsTable leads={leads} listings={listings} viewer="lister" />
       </section>
     </div>
   );

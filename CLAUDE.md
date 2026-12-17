@@ -49,6 +49,10 @@ Audyogh is an industrial real-estate marketplace for India. Start with [README.m
   - Hide any count below `SOCIAL_PROOF_MIN`.
 - **Leads must be stored before the UI shows success.** v1 silently dropped leads.
 - **Never send `passwordHash` or email to the client.** Pass users through `toPublicUser()`.
+- **Masked contact** (`src/lib/contact.ts`):
+  - An enquiry opens a private conversation at `/enquiries/<id>`. The buyer reaches it from the browser they sent it on (`buyerVid`) or with the link token (only its hash is stored).
+  - A lister sees the buyer's number only when both have opted in: the buyer by sharing, the lister by accepting. Use `buyerPhoneFor()` wherever a lead's phone is rendered.
+  - Admins see every number: they run the desk that answers migrated listings.
 - **Prices:**
   - Always include a price basis: `total`, `per_sqft`, `per_acre` or `per_sqft_month`.
   - Format with `inr()` / `priceLabel()` from `src/lib/format.ts` (lakh and crore).

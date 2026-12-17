@@ -158,6 +158,23 @@ export interface Lead {
   sourcePath: string;
   status: LeadStatus;
   createdAt: string;
+  /** Browser that sent the enquiry (cookie aud_vid): opens the conversation without a link. */
+  buyerVid?: string;
+  /** SHA-256 of the private conversation link's token. The token itself is never stored. */
+  tokenHash?: string;
+  /**
+   * Masked contact. Phone numbers are exchanged only when both sides opt in:
+   * the buyer when sending (or later), the lister by accepting.
+   * Leads without `share` predate masked contact and stay masked until the lister accepts.
+   */
+  share?: { buyer: boolean; lister: boolean; listerAt?: string; declinedAt?: string };
+  messages?: LeadMessage[];
+}
+
+export interface LeadMessage {
+  from: "buyer" | "lister";
+  body: string;
+  at: string;
 }
 
 /** Engagement events used for social proof. visitorId dedupes per browser. */

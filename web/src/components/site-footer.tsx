@@ -34,6 +34,7 @@ export function SiteFooter() {
             links={[
               { href: "/parks", label: "Industrial parks" },
               { href: "/requirement", label: "Requirement desk" },
+              { href: "/enquiries", label: "My enquiries" },
               { href: "/list-property", label: "List a property" },
               { href: "/brokers", label: "For brokers" },
               { href: "/verification", label: "How verification works" },

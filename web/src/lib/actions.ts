@@ -5,11 +5,12 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSession, currentUser, destroySession, visitorId } from "./auth";
+import { isDeclined, isMasked, MAX_MESSAGES, newThreadToken, partyFor } from "./contact";
 import { ASSET_TYPES, CLU_STATUS, CLUSTERS, DEAL_TYPES, TITLE_TYPES, AREA_UNITS, clusterBySlug } from "./constants";
 import { slugify } from "./format";
 import {
   getListingById, getUserByEmail, handleTaken, insertLead, insertListing, insertUser, newId, recordView,
-  slugTaken, toggleInterest, updateLeadStatus, updateListing, getLeadById, getProof,
+  slugTaken, toggleInterest, updateLeadStatus, updateListing, getLeadById, getProof, addLeadMessage, updateLead,
 } from "./store";
 import type { AssetType, DealType, Lead, Listing, Pollution } from "./types";
 
@@ -19,6 +20,8 @@ export interface FormState {
   errors?: Record<string, string[] | undefined>;
   /** Echoed back on failure so uncontrolled inputs keep what the user typed. */
   values?: Record<string, string>;
+  /** On success, where to go next (e.g. the private conversation link). */
+  href?: string;
 }
 
 // ---------- shared ----------
@@ -67,6 +70,7 @@ const enquirySchema = z.object({
   message: optText(1000),
   channel: z.enum(["whatsapp", "call", "email"]).catch("whatsapp"),
   consent: z.literal("on", { message: "Please agree to be contacted about this property" }),
+  shareNumber: z.literal("on").optional().catch(undefined),
   sourcePath: text(200).catch("/"),
 });
 
@@ -81,19 +85,81 @@ export async function submitEnquiry(_: FormState, form: FormData): Promise<FormS
   if (!listing || listing.status !== "published") return { ok: false, message: "This property is no longer available." };
 
   // The lead is stored before we report success — v1's "Get in touch" form silently dropped leads.
+  // Masked contact: the lister sees the buyer's number only once both sides opt in.
+  const id = newId("ld");
+  const { token, tokenHash } = newThreadToken();
   await insertLead({
-    id: newId("ld"), kind: d.kind, listingId: listing.id, ownerId: listing.ownerId, refHandle: d.refHandle,
+    id, kind: d.kind, listingId: listing.id, ownerId: listing.ownerId, refHandle: d.refHandle,
     name: d.name, phone: d.phone, company: d.company, message: d.message, channel: d.channel,
     sourcePath: d.sourcePath, status: "new", createdAt: new Date().toISOString(),
+    buyerVid: vid, tokenHash, share: { buyer: d.shareNumber === "on", lister: false }, messages: [],
   });
-  // TODO(beta): notify lister + ops on WhatsApp Business API.
+  // TODO(beta): notify lister + ops on WhatsApp Business API, and the buyer when the lister replies.
   revalidatePath(`/listings/${listing.slug}`);
   return {
     ok: true,
-    message: d.kind === "site_visit"
-      ? "Site visit requested. The lister will confirm a slot with you shortly."
-      : "Enquiry sent. The lister usually responds within a few hours.",
+    message: d.kind === "site_visit" ? "Site visit requested." : "Enquiry sent.",
+    href: `/enquiries/${id}?t=${token}`,
   };
+}
+
+// ---------- masked contact: conversation and mutual opt-in ----------
+
+const threadSchema = z.object({
+  leadId: z.string().regex(/^ld[A-Za-z0-9_-]{1,40}$/),
+  t: z.string().max(64).optional().catch(undefined),
+});
+
+/** Loads the lead and who is acting on it. Anyone who isn't a party gets nothing. */
+async function threadParty(form: FormData) {
+  const parsed = threadSchema.safeParse({ leadId: form.get("leadId"), t: form.get("t") || undefined });
+  if (!parsed.success) return null;
+  const lead = await getLeadById(parsed.data.leadId);
+  if (!lead || !isMasked(lead)) return null;
+  const party = await partyFor(lead, parsed.data.t);
+  return party ? { lead, party } : null;
+}
+
+const threadPaths = (id: string) => {
+  revalidatePath(`/enquiries/${id}`);
+  revalidatePath("/enquiries");
+  revalidatePath("/dashboard");
+  revalidatePath("/admin");
+};
+
+export async function sendLeadMessageAction(form: FormData) {
+  const ctx = await threadParty(form);
+  if (!ctx || isDeclined(ctx.lead)) return;
+  const body = text(1000).safeParse(form.get("body"));
+  if (!body.success || !body.data) return;
+  if ((ctx.lead.messages?.length ?? 0) >= MAX_MESSAGES) return;
+  if (rateLimited(`msg:${ctx.lead.id}:${ctx.party}`, 30)) return;
+  await addLeadMessage(ctx.lead.id, { from: ctx.party === "buyer" ? "buyer" : "lister", body: body.data, at: new Date().toISOString() });
+  if (ctx.party !== "buyer" && ctx.lead.status === "new") await updateLeadStatus(ctx.lead.id, "contacted");
+  threadPaths(ctx.lead.id);
+}
+
+export async function leadShareAction(form: FormData) {
+  const ctx = await threadParty(form);
+  if (!ctx) return;
+  const op = z.enum(["accept", "decline", "share", "unshare"]).safeParse(form.get("op"));
+  if (!op.success) return;
+  const { lead, party } = ctx;
+  const share = { buyer: false, lister: false, ...lead.share };
+  const now = new Date().toISOString();
+  if (op.data === "accept" || op.data === "decline") {
+    // Only the lister (or the Audyogh desk) decides for the lister side.
+    if (party === "buyer" || isDeclined(lead)) return;
+    if (op.data === "accept") {
+      await updateLead(lead.id, { share: { ...share, lister: true, listerAt: now }, status: lead.status === "new" ? "contacted" : lead.status });
+    } else {
+      await updateLead(lead.id, { share: { ...share, lister: false, declinedAt: now }, status: "closed" });
+    }
+  } else {
+    if (party !== "buyer") return;
+    await updateLead(lead.id, { share: { ...share, buyer: op.data === "share" } });
+  }
+  threadPaths(lead.id);
 }
 
 const requirementSchema = z.object({

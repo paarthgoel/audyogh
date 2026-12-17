@@ -1,4 +1,4 @@
-import type { Lead, Listing, Park, Signal, User } from "../types";
+import type { Lead, LeadMessage, Listing, Park, Signal, User } from "../types";
 
 export interface Proof {
   interested: number;
@@ -38,6 +38,9 @@ export interface Repo {
     list(filter: { ownerId?: string }): Promise<Lead[]>;
     byId(id: string): Promise<Lead | undefined>;
     setStatus(id: string, status: Lead["status"]): Promise<void>;
+    byBuyer(buyerVid: string): Promise<Lead[]>;
+    update(id: string, patch: Partial<Pick<Lead, "share" | "status">>): Promise<void>;
+    addMessage(id: string, message: LeadMessage): Promise<void>;
   };
   signals: {
     hasInterest(listingId: string, visitorId: string): Promise<boolean>;

@@ -107,6 +107,24 @@ export const memoryRepo: Repo = {
         persist();
       }
     },
+    byBuyer: async (buyerVid) =>
+      data()
+        .leads.filter((l) => l.buyerVid === buyerVid)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    update: async (id, patch) => {
+      const l = data().leads.find((x) => x.id === id);
+      if (l) {
+        Object.assign(l, patch);
+        persist();
+      }
+    },
+    addMessage: async (id, message) => {
+      const l = data().leads.find((x) => x.id === id);
+      if (l) {
+        l.messages = [...(l.messages ?? []), message];
+        persist();
+      }
+    },
   },
   signals: {
     hasInterest: async (listingId, visitorId) => data().signals.some((s) => s.listingId === listingId && s.kind === "interest" && s.visitorId === visitorId),

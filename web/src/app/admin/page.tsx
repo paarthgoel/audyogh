@@ -92,12 +92,12 @@ async function Admin() {
       <section>
         <h2 className="mb-1 text-xl font-semibold">Requirement desk</h2>
         <p className="mb-3 text-sm text-muted">Match each requirement to 3–5 listings and reply on WhatsApp within 48 hours.</p>
-        <LeadsTable leads={requirements} listings={allListings} />
+        <LeadsTable leads={requirements} listings={allListings} viewer="admin" />
       </section>
 
       <section>
         <h2 className="mb-3 text-xl font-semibold">All listing leads</h2>
-        <LeadsTable leads={listingLeads} listings={allListings} />
+        <LeadsTable leads={listingLeads} listings={allListings} viewer="admin" />
       </section>
     </div>
   );
