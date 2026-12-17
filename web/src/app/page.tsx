@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SafeImage } from "@/components/safe-image";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -120,7 +120,7 @@ export default function Home() {
 function Hero() {
   return (
     <section className="relative isolate overflow-hidden bg-ink text-white">
-      <Image src={HERO_PHOTO.src} alt="" fill priority sizes="100vw" className="-z-10 object-cover" />
+      <SafeImage src={HERO_PHOTO.src} alt="" fill priority sizes="100vw" className="-z-10 object-cover" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/80 via-ink/40 to-transparent" />
 
       <div className="container-x flex min-h-[460px] flex-col justify-center py-16 md:min-h-[540px]">

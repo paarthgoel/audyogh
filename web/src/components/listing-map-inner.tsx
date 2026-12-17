@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { MapContainer, Marker, Popup, TileLayer, ZoomControl, useMap } from "react-leaflet";
 import Link from "next/link";
 import { setHovered, useHovered } from "@/lib/map-hover";
@@ -78,11 +78,12 @@ export default function ListingMapInner({ pins, refHandle }: { pins: MapPin[]; r
 }
 
 function PinCard({ pin: p, refHandle }: { pin: MapPin; refHandle?: string }) {
+  const [broken, setBroken] = useState(false);
   const body = (
     <>
-      {p.photo ? (
+      {p.photo && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element -- Leaflet popups render outside the page's image layout
-        <img src={p.photo} alt="" className="h-32 w-full rounded-t-[14px] object-cover" loading="lazy" />
+        <img src={p.photo} alt="" className="h-32 w-full rounded-t-[14px] object-cover" loading="lazy" onError={() => setBroken(true)} />
       ) : (
         <span className="block h-2 rounded-t-[14px] bg-[#f2581f]" />
       )}
