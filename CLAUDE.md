@@ -21,6 +21,7 @@ Audyogh is an industrial real-estate marketplace for India. Start with [README.m
   - Every read calls `await connection()`, so pages always show live data.
   - Starting data comes from `src/lib/initial-data.ts`: real projects migrated from the v1 site (`data/legacy-import.json`, read from disk) plus fictional demo data only when `AUDYOGH_DEMO=on` (off by default and in every Vercel environment). Bump `DATA_VERSION` when it changes so local stores rebuild.
   - List queries leave out `description` and `faqs` on MongoDB. Only the detail page reads them.
+  - On MongoDB, published listings and all parks (~3 MB, read on most public pages) are cached in memory per server instance and checked against a version stamp (`meta.catalogue`) on each request. Any write to listings or parks must call `bumpCatalogue()` in `repo/mongo.ts`, or other instances keep serving the old copy for up to 10 minutes. Without this cache, pages took 20–30 s, because Atlas throttles transfer.
 - **Server actions** (`src/lib/actions.ts`)
   - Check every input with zod.
   - Enforce authentication, roles and ownership inside each action.

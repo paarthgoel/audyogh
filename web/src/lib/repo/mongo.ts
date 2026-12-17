@@ -1,5 +1,5 @@
 import "server-only";
-import { attachDatabasePool } from "@vercel/functions";
+import { attachDatabasePool, waitUntil } from "@vercel/functions";
 import { MongoClient, type Db, type Filter, type UpdateFilter } from "mongodb";
 import { buildSeed } from "../seed";
 import { importedData } from "../initial-data";
@@ -106,7 +106,73 @@ async function syncImport(db: Db) {
   await refresh("parks", data.parks, ["source", "photos", "developer", "description"]);
   await refresh("listings", data.listings, ["source", "photos", "developer", "description", "faqs", "summary"]);
   await meta.updateOne({ _id: "legacy-import" }, { $set: { importedAt: data.importedAt } }, { upsert: true });
-  await meta.deleteMany({ _id: { $ne: "legacy-import" } });
+  await meta.deleteMany({ _id: { $nin: ["legacy-import", CATALOGUE] } });
+  await bumpCatalogue(db);
+}
+
+/**
+ * Catalogue cache. The full published-listings and parks lists are ~3 MB together and are read
+ * several times per page (home, search, parks, clusters, similar listings). Pulling them from
+ * Atlas on every request made those pages take 20-30 s. Each server instance now keeps one copy
+ * in memory and checks a tiny version stamp (`meta.catalogue`) per request; every write to
+ * listings or parks bumps the stamp, so all instances see changes on their next request.
+ * A time limit guards against edits made outside the app (scripts, Atlas UI): past it the copy
+ * is still served once while a fresh one loads in the background.
+ */
+const CATALOGUE = "catalogue";
+const MAX_AGE_MS = 10 * 60_000;
+const STAMP_REUSE_MS = 1_000;
+interface Snapshot<T> {
+  version: string;
+  at: number;
+  data: Promise<T[]>;
+}
+const cat = globalThis as unknown as {
+  __audyoghStamp?: { at: number; v: Promise<string> };
+  __audyoghCat?: Record<string, Snapshot<unknown> | undefined>;
+};
+
+/** The current catalogue version. Shared for a second so one page's several reads cost one round trip. */
+function catalogueVersion(): Promise<string> {
+  const s = cat.__audyoghStamp;
+  if (s && Date.now() - s.at < STAMP_REUSE_MS) return s.v;
+  const v = db()
+    .then((d) => d.collection<{ _id: string; v?: string }>("meta").findOne({ _id: CATALOGUE }))
+    .then((doc) => doc?.v ?? "0");
+  cat.__audyoghStamp = { at: Date.now(), v };
+  v.catch(() => (cat.__audyoghStamp = undefined));
+  return v;
+}
+
+async function bumpCatalogue(d?: Db) {
+  cat.__audyoghStamp = undefined;
+  cat.__audyoghCat = undefined;
+  await (d ?? (await db())).collection<{ _id: string; v?: string }>("meta").updateOne({ _id: CATALOGUE }, { $set: { v: crypto.randomUUID() } }, { upsert: true });
+}
+
+async function cachedList<T>(key: string, load: () => Promise<T[]>): Promise<T[]> {
+  const version = await catalogueVersion();
+  const store = (cat.__audyoghCat ??= {});
+  const snap = store[key] as Snapshot<T> | undefined;
+  const start = () => {
+    const next: Snapshot<T> = { version, at: Date.now(), data: load() };
+    store[key] = next;
+    // A failed load must not stick: drop it so the next request retries.
+    next.data.catch(() => {
+      if (store[key] === next) store[key] = undefined;
+    });
+    return next;
+  };
+  if (!snap || snap.version !== version) return [...(await start().data)];
+  if (Date.now() - snap.at > MAX_AGE_MS) {
+    snap.at = Date.now(); // one background refresh at a time
+    const next = start();
+    waitUntil(next.data.catch(() => undefined));
+    // Keep serving the old copy until the refresh lands.
+    store[key] = snap;
+    next.data.then(() => (store[key] = next), () => undefined);
+  }
+  return [...(await snap.data)];
 }
 
 const listings = async () => (await db()).collection<Listing>("listings");
@@ -120,13 +186,14 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const mongoRepo: Repo = {
   listings: {
-    published: async () => (await listings()).find({ status: "published" }, LIST).toArray(),
+    published: () => cachedList("published", async () => (await listings()).find({ status: "published" }, LIST).toArray()),
     bySlug: async (slug) => one((await listings()).findOne({ slug }, NO_ID)),
     byId: async (id) => one((await listings()).findOne({ id }, NO_ID)),
     byOwner: async (ownerId) => (await listings()).find({ ownerId }, LIST).sort({ createdAt: -1 }).toArray(),
     byStatus: async (status) => (await listings()).find({ status }, LIST).sort({ createdAt: 1 }).toArray(),
     insert: async (l) => {
       await (await listings()).insertOne({ ...l });
+      await bumpCatalogue();
     },
     update: async (id, patch) => {
       const unset = Object.fromEntries(Object.entries(patch).filter(([, v]) => v === undefined).map(([k]) => [k, "" as const]));
@@ -136,12 +203,13 @@ export const mongoRepo: Repo = {
         { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) } as UpdateFilter<Listing>,
         { returnDocument: "after", ...NO_ID },
       );
+      await bumpCatalogue();
       return res ?? undefined;
     },
     slugTaken: async (slug) => (await (await listings()).countDocuments({ slug }, { limit: 1 })) > 0,
   },
   parks: {
-    all: async () => (await parks()).find({}, NO_ID).toArray(),
+    all: () => cachedList("parks", async () => (await parks()).find({}, NO_ID).toArray()),
     bySlug: async (slug) => one((await parks()).findOne({ slug }, NO_ID)),
     byId: async (id) => one((await parks()).findOne({ id }, NO_ID)),
   },
